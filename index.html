@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12283a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Aisle Check</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Aisle Check">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#eef1f4; --card:#fff; --ink:#16212c; --muted:#66727f; --line:#e3e8ed;
+    --navy:#12283a; --navy2:#1d3d57; --accent:#ff8a1f; --accent2:#ffb04d;
+    --short:#d23b2e; --shortbg:#fde9e6; --ok:#1f9d55; --okbg:#e3f6ea; --over:#a86a00; --overbg:#fff1d2;
+    --left:#2f6fed; --right:#8a4fd6; --hh:150px;
+    --shadow:0 1px 2px rgba(18,40,58,.06),0 4px 14px rgba(18,40,58,.06);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .hidden{display:none!important}
+  .wrap{max-width:680px;margin:0 auto}
+
+  /* ---------- top bar ---------- */
+  .top{position:sticky;top:0;z-index:10;background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);color:#fff;
+    padding-top:env(safe-area-inset-top);box-shadow:0 4px 16px rgba(18,40,58,.25)}
+  .top .bar{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;flex:none;box-shadow:0 2px 8px rgba(255,138,31,.45)}
+  .logo svg{width:22px;height:22px}
+  .ttl{flex:1;min-width:0}
+  .ttl h1{margin:0;font-size:19px;letter-spacing:.2px}
+  .ttl div{font-size:13px;opacity:.75}
+  .tbtn{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:11px;height:38px;padding:0 13px;font-size:14px;font-weight:600}
+  .tbtn.accent{background:var(--accent);color:#1b1204}
+  .tbtn.icon{width:38px;padding:0;font-size:20px;line-height:1}
+  .overall{height:5px;background:rgba(255,255,255,.14);margin:2px 16px 10px;border-radius:99px;overflow:hidden}
+  .overall>div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s}
+  .tabs{display:flex;gap:8px;padding:0 16px 12px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:1 0 96px;border:0;border-radius:13px;background:rgba(255,255,255,.09);color:#fff;padding:8px 10px;text-align:left;
+    display:flex;align-items:center;gap:9px;transition:background .15s}
+  .tab .num{font-size:24px;font-weight:800;line-height:1}
+  .tab .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.9px;opacity:.7;display:block}
+  .tab .cnt{font-size:12.5px;opacity:.85;display:block;font-variant-numeric:tabular-nums}
+  .tab.on{background:#fff;color:var(--navy);box-shadow:0 3px 10px rgba(0,0,0,.2)}
+  .tab.done .cnt{color:#7be0a4;font-weight:700;opacity:1}
+  .tab.on.done .cnt{color:var(--ok)}
+
+  /* ---------- filters ---------- */
+  .filters{display:flex;gap:8px;padding:14px 16px 4px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-size:14px;font-weight:600;color:var(--muted)}
+  .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .chip b{font-weight:700;opacity:.75;margin-left:4px;font-variant-numeric:tabular-nums}
+
+  /* ---------- sections + rows ---------- */
+  #list{padding:8px 12px 90px}
+  .sec{background:var(--card);border-radius:16px;box-shadow:var(--shadow);margin:12px 0}
+  .sec-h{position:sticky;top:var(--hh);z-index:3;display:flex;align-items:center;gap:10px;padding:11px 14px;
+    background:#f7f9fb;border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}
+  .side{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;flex:none;background:var(--muted)}
+  .side.L{background:var(--left)} .side.R{background:var(--right)}
+  .sec-t{flex:1;min-width:0}
+  .sec-t b{display:block;font-size:15.5px}
+  .sec-t span{font-size:12px;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .sec-c{font-size:13px;font-weight:700;color:var(--muted);background:#e9eef3;border-radius:99px;padding:4px 10px;font-variant-numeric:tabular-nums}
+  .sec.done .sec-c{background:var(--okbg);color:var(--ok)}
+  .item{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0;border-radius:0 0 16px 16px}
+  .item:active{background:#f3f6f9}
+  .chk{width:28px;height:28px;border-radius:50%;border:2px solid #c5ced7;flex:none;display:grid;place-items:center;transition:all .15s}
+  .chk svg{width:16px;height:16px;opacity:0}
+  .item.c .chk{background:var(--ok);border-color:var(--ok)}
+  .item.c .chk svg{opacity:1}
+  .i-main{flex:1;min-width:0}
+  .i-desc{font-weight:600;font-size:15.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .item.c .i-desc{color:#5a6672}
+  .i-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .i-sub code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+  .pill{font-size:13px;font-weight:700;border-radius:99px;padding:5px 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .pill.short{background:var(--shortbg);color:var(--short)}
+  .pill.ok{background:var(--okbg);color:var(--ok)}
+  .pill.over{background:var(--overbg);color:var(--over)}
+  .pill.todo{background:#eef2f5;color:#8a95a1;font-weight:600}
+  .empty{text-align:center;color:var(--muted);padding:50px 20px}
+  .empty b{display:block;font-size:18px;color:var(--ink);margin-bottom:4px}
+
+  /* ---------- count sheet ---------- */
+  .scrim{position:fixed;inset:0;z-index:30;background:rgba(10,22,33,.55);display:flex;justify-content:center;align-items:flex-start;
+    padding:max(18px,env(safe-area-inset-top)) 12px 12px;overflow:auto;animation:fade .15s}
+  @keyframes fade{from{opacity:0}} @keyframes pop{from{transform:translateY(-14px);opacity:0}}
+  .sheet{background:#fff;border-radius:22px;width:100%;max-width:480px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:pop .18s}
+  .sh-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .loc{display:inline-flex;align-items:center;gap:7px;background:#eef2f6;border-radius:99px;padding:5px 12px 5px 5px;font-size:13px;font-weight:700;color:var(--navy)}
+  .loc .side{width:22px;height:22px;border-radius:50%;font-size:12px}
+  .x{margin-left:auto;border:0;background:#eef2f6;width:36px;height:36px;border-radius:50%;font-size:18px;color:var(--muted)}
+  .sheet h2{margin:0 0 6px;font-size:21px;line-height:1.25}
+  .sheet .sku{font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  .sheet .bins{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .target{display:flex;align-items:baseline;justify-content:space-between;margin-top:14px;padding:10px 14px;background:#f5f7f9;border-radius:12px}
+  .target span{color:var(--muted);font-size:14px}
+  .target b{font-size:24px}
+  .countbox{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .countbox button{width:62px;height:66px;border-radius:16px;border:0;background:#eaf0f5;color:var(--navy);font-size:30px;font-weight:700;flex:none}
+  .countbox button:active{background:#d9e2ea}
+  .countbox input{flex:1;min-width:0;height:66px;font-size:34px;text-align:center;font-weight:800;border:2px solid var(--line);border-radius:16px;color:var(--ink);background:#fff}
+  .countbox input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,138,31,.18)}
+  .result{margin-top:12px;border-radius:14px;padding:13px;font-size:20px;font-weight:800;text-align:center}
+  .result.short{background:var(--shortbg);color:var(--short)}
+  .result.ok{background:var(--okbg);color:var(--ok)}
+  .result.over{background:var(--overbg);color:var(--over)}
+  .result.todo{background:#f1f4f7;color:var(--muted);font-weight:500;font-size:15px}
+  .sh-btns{display:flex;gap:10px;margin-top:14px}
+  .btn{border:0;border-radius:14px;padding:15px;font-size:16.5px;font-weight:700;background:var(--navy);color:#fff;flex:1;display:block;width:100%}
+  .btn.accent{background:linear-gradient(135deg,var(--accent),#ff9d3d);color:#1b1204}
+  .btn.soft{background:#eaf0f5;color:var(--navy)}
+  .btn.danger{background:var(--shortbg);color:var(--short)}
+  .btn+.btn.stack,.stack{margin-top:10px}
+  .linkbtn{border:0;background:none;color:var(--muted);font-size:14px;padding:10px;display:block;margin:4px auto 0;text-decoration:underline}
+
+  /* ---------- pages (results / setup) ---------- */
+  .page{padding:16px 14px 60px}
+  .card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+  .card h2{font-size:17px;margin:0 0 10px}
+  .small{font-size:14px;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:13px;font-weight:600}
+  .stats div{border-radius:13px;padding:12px 4px}
+  .stats b{display:block;font-size:28px;line-height:1.1}
+  table.rep{width:100%;border-collapse:collapse;font-size:14px}
+  table.rep th,table.rep td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.rep th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  table.rep td.n,table.rep th.n{text-align:right}
+  table.rep tr.grp td{background:#f5f7f9;font-weight:800;color:var(--navy);border-bottom:0;padding:7px 8px}
+  table.rep code{font-size:12.5px}
+  textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:12px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+  input[type=file]{display:none}
+  code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:13px}
+  pre.ex{background:#eef1f4;border-radius:10px;padding:10px;font-size:13px;overflow:auto;margin:8px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#16212c;color:#fff;padding:11px 18px;border-radius:12px;
+    font-size:15px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:.96}
+  @media print{.top,.noprint{display:none!important} body{background:#fff} .card{box-shadow:none;padding:0}}
+</style>
+</head>
+<body>
+<div class="top" id="top">
+  <div class="wrap">
+    <div class="bar">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#1b1204" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h3M4 12h3M4 18h3"/><path d="M11 6l2 2 4-4M11 12h9M11 18h9"/></svg></div>
+      <div class="ttl"><h1 id="title">Aisle Check</h1><div id="sub"></div></div>
+      <button class="tbtn accent" id="btnResults">Results</button>
+      <button class="tbtn icon" id="btnMenu" aria-label="Menu">⋯</button>
+      <button class="tbtn hidden" id="btnBack">◀ Back</button>
+    </div>
+    <div class="overall" id="overallWrap"><div id="overall"></div></div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="nojs" class="card" style="margin:16px 14px;border:2px solid var(--accent)">
+    <h2>The item list has not loaded</h2>
+    <p class="small" style="color:var(--ink)">This file is open in a preview that cannot run the app. It has to be opened in a web browser.</p>
+    <p class="small"><b>Android:</b> open the Files app, go to Downloads, tap this file and choose Chrome.</p>
+    <p class="small"><b>iPhone:</b> the Files preview cannot run it. Tell Claude you are on iPhone to get a version that works.</p>
+    <p class="small" id="nojsErr"></p>
+  </div>
+  <script>
+    document.getElementById('nojs').style.display='none';
+    window.onerror=function(m,src,l){var n=document.getElementById('nojs');n.style.display='';document.getElementById('nojsErr').textContent='Error: '+m+' (line '+l+')';};
+  </script>
+  <!-- LIST -->
+  <section id="vList">
+    <div class="filters" id="filters"></div>
+    <div id="list"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="vReport" class="page hidden">
+    <div class="card">
+      <div class="stats">
+        <div style="background:var(--shortbg);color:var(--short)"><b id="rShort">0</b>Need more</div>
+        <div style="background:var(--okbg);color:var(--ok)"><b id="rOk">0</b>Full</div>
+        <div style="background:var(--overbg);color:var(--over)"><b id="rOver">0</b>Over</div>
+      </div>
+      <p class="small" id="rUncounted" style="margin:12px 0 0"></p>
+    </div>
+    <div class="card"><h2>Items to restock</h2><div id="rTableWrap"></div></div>
+    <div class="noprint">
+      <button class="btn accent" id="rExport">Export restock list (CSV)</button>
+      <button class="btn soft stack" id="rShare">Share / copy as text</button>
+      <button class="btn soft stack" id="rPrint">Print</button>
+    </div>
+  </section>
+
+  <!-- SETUP -->
+  <section id="vSetup" class="page hidden">
+    <div class="card">
+      <h2>Load an item list</h2>
+      <p class="small">Choose a CSV file, or copy rows from Excel / Google Sheets and paste them below, in shelf order.</p>
+      <p class="small">Columns: <code>Bin</code> (optional, e.g. ST20L01), <code>SKU</code>, <code>Description</code>, <code>Shelf Qty</code></p>
+      <pre class="ex">Bin,SKU,Description,Shelf Qty
+ST20L01,100234,Paper Towels 6pk,8
+ST20L02,100235,Toilet Paper 12pk,10</pre>
+      <button class="btn" id="btnPickFile">Choose CSV file</button>
+      <input type="file" id="fileIn" accept=".csv,.txt,.tsv,text/csv,text/plain">
+      <p class="small" style="margin:16px 0 6px">…or paste the rows here:</p>
+      <textarea id="pasteIn" placeholder="Paste rows here"></textarea>
+      <button class="btn soft stack" id="btnUsePaste">Use pasted list</button>
+    </div>
+    <div class="card hidden" id="importPreview">
+      <h2>Check your list</h2>
+      <p class="small" id="importMsg"></p>
+      <div style="max-height:300px;overflow:auto"><table class="rep" id="importTable"></table></div>
+      <button class="btn accent stack" id="btnConfirmImport">Save this list</button>
+    </div>
+  </section>
+</div>
+
+<!-- COUNT SHEET -->
+<div class="scrim hidden" id="scrim">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sh-top"><span class="loc" id="sLoc"></span><button class="x" id="sClose" aria-label="Close">✕</button></div>
+    <h2 id="sDesc"></h2>
+    <div class="sku" id="sSku"></div>
+    <div class="bins" id="sBins"></div>
+    <div class="target"><span>Should have</span><b id="sPar"></b></div>
+    <div class="countbox">
+      <button id="sMinus" aria-label="minus one">−</button>
+      <input id="sInput" type="number" inputmode="numeric" pattern="[0-9]*" min="0" placeholder="0">
+      <button id="sPlus" aria-label="plus one">+</button>
+    </div>
+    <div class="result todo" id="sResult"></div>
+    <div class="sh-btns">
+      <button class="btn soft" id="sDone">Done</button>
+      <button class="btn accent" id="sNext">Next item ▶</button>
+    </div>
+    <button class="linkbtn" id="sClear">Clear this count</button>
+  </div>
+</div>
+
+<!-- MENU SHEET -->
+<div class="scrim hidden" id="menuScrim">
+  <div class="sheet">
+    <div class="sh-top"><h2 style="margin:0">Menu</h2><button class="x" id="mClose" aria-label="Close">✕</button></div>
+    <button class="btn stack" id="mNewDay">Start a new day (clear counts)</button>
+    <button class="btn soft stack" id="mBackup">Back up item list (CSV)</button>
+    <button class="btn soft stack" id="mReplace">Load a different item list</button>
+    <button class="btn soft stack" id="mBuiltin">Restore built-in list (aisles 20–22)</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const KEY = 'aislecheck.v2';
+  const BUILTIN = [["ST20L01","LESU5BL","5\" x 6' Black Leaf Exterminator Step Up Panel",1,"ST20L01, C-DOWN RIGHT"],["ST20L01","PPH18","Comfort Gear 18,000 BTU Portable Propane Heater",1,"ST17R05, ST18L04, ST20L01, ST20L03, ENDCAP20-21F"],["ST20L01","CGS379","Comfort Glow 30,000 BTU Blue Flame Vent-Free Dual Fuel Heater w/ Thermostat Heat Control",2,"ST18R04, ST20L01"],["ST20L01","QWH2100","Comfort Glow 750/1500W Electric Infrared Quartz Wall Heater",10,"ST17R05, ST18L04, ST20L01, CASHIER06"],["ST20L01","DH1051","Dura Heat 10,500 BTU Compact Kerosene Heater",2,"ST20L01, CASHIER06"],["ST20L01","F299201","Mr Heater Blower Fan Kit",1],["ST20L01","S78296","Stabila Classic 6-Level Type 196 Set & Case",2,"ST20L01, J-UP02"],["ST20L02","DVN11","Comfort Glow 11,000 BTU Direct Vent Natural Gas Wall Heater",1,"ST18R04, ST20L02"],["ST20L02","DVP11","Comfort Glow 11,000 BTU Direct Vent Propane Wall Heater",1,"ST18R04, ST20L02"],["ST20L02","EUH343B","Comfort Glow 5,200 BTU Black Milkhouse Style Electric Heater",5],["ST20L02","EUH1500","Dura Heat 5,120 BTU Electric Forced Air Heater w/ Pivoting Base",8,"ST18R04, ST20L02"],["ST20L02","F299721","Mr Heater Vent-Free Blue Flame 20K BTU NG Heater, 500 sq-ft",1,"ST18R04, ST20L02"],["ST20L02","KW205345","Wall Heater Floor Mounting Kit",4],["ST20L03","DVP25","Comfort Glow 25,000 BTU Direct Vent Propane Wall Heater",1,"ST18R04, ST20L03"],["ST20L03","QWH1800","Comfort Glow 5,120 BTU Electric Infrared Quartz Wall/Floor Heater",8,"ST17R05, ST20L03, CASHIER06"],["ST20L03","QDE1310","Comfort Glow Infrared Quartz Heater",2,"ST17R05, ST20L03"],["ST20L03","QDE1320","Comfort Glow Infrared Quartz Heater w/ Remote",2,"ST17R05, ST20L03"],["ST20L04","3471398","BHD-22B Comfort-Aire 22 Pint/Day Dehumidifier",1],["ST20L04","1053339","Br0187 48in Chimney Brush Rod",1],["ST20L04","7651482","Br0238 48in Pellet Brush Rod",0,"ST20L04, ST20L07"],["ST20L04","1206598","Red Dragon Propane Torch Kit",2],["ST20L05","6817068","1A-30 Oil Filter Cartridge",1],["ST20L05","0307488","2A-710 Fuel Oil Filter Cartridge",1],["ST20L05","88SCD","8x8 Steel Clean Out Door",2,"ST20L05, ST9909"],["ST20L05","8352999","BernzOmatic Camping Gas Cylinder, 16.4 oz",2,"ST11R02, ST20L05"],["ST20L05","KW206140","Comfort Glow Fireplace Blower for Gas Fireplaces",1],["ST20L05","ZQKW206143","Comfort Glow Gas Stove Blower",1],["ST20L05","TT30CSA","Dura Heat 30,000 BTU LP Double Tank-Top Heater w/ Tip-Over Shut-Off",1,"ST17R04, ST20L05, CASHIER06"],["ST20L05","F276123","F273702 12' Propane Hose Assembly 5-20 #",0,"ST20L05, ST20L07"],["ST20L05","8306748","Mini Oil Flled Radiator",0],["ST20L05","RFA50","Reddy Heater 50,000 BTU Kerosene Forced Air Heater",2,"ST20L05, CASHIER06"],["ST20L05","RFA80T","Reddy Heater 80,000 BTU Kerosene Forced Air Heater w/ Thermostat",2],["ST20L06","TS175*1472","*Watertown Display* BLOWER 20-9913",1,"ST20L06, DISPLAYS, TS99-11"],["ST20L06","ZQ2496693","20-5243 Heater Base Floor Stand",1],["ST20L06","TS909","Alpaca Outdoor Kerosene Cook Stove",1],["ST20L06","FIRESTARTER","Black Diamond 32-Piece Fire Starters",1,"ST20L06, ENDCAP27-28F"],["ST20L06","417873","Black Galvanized Coal Hod",1,"ST20L06, ENDCAP27-28F, TS99-11"],["ST20L06","LI-0202","Click N Flame Lighter",3,"ST20L06, ENDCAP27-28F"],["ST20L06","ZQDFA80T","Dura Heat 80,000 BTU Kerosene Forced Air Heater w/ Thermostat",2,"ST17R04, ST18R04, ST20L06"],["ST20L06","A5096","EdenPURE Air Purifer Kit For Gen2 A5096 #555004",4],["ST20L06","ZQ20-6031","Kozy World Windsor Fireplace Blower",1],["ST20L06","5385513","Room To Room Fan",0],["ST20L06","3749819","TT-15S Lp Tank Heatr 10-12-15k",0,"ST17R05, ST20L06"],["ST20L06","F271239","Universal \"one Stop\" Gas Hook Up Kit",1,"ST20L06, ST20L07"],["ST20L06","ZQ20-5242","Vent Free Gas Heater Base Stand 20-5242",1],["ST20L07","5385463","1/2 Pt Black Furnace Cement",0],["ST20L07","5678909","3.2# Pine Mtn Firelog",2,"ST20L07, ENDCAP27-28F"],["ST20L07","5DAMPER","5\" Stove Pipe Damper",1],["ST20L07","7DAMPER","7\" Cast Iron Stove Pipe Damper",2],["ST20L07","5015359","8\" Cast Iron Damper",1],["ST20L07","5015342","BM-0051-A 6in Stove Pipe Damper D6",2],["ST20L07","5015292","Bm0135 Magnetic Thermometer",1,"ST20L07, ENDCAP27-28F"],["ST20L07","9610460","Br0181 6in Polypro Brush 1/4in",0],["ST20L07","1065317","Br0182 8in Polypro Brush 1/4in",0],["ST20L07","4958583","Br0183 6in Premium Brush 1/4in",2],["ST20L07","3059938","Br0184 8in Premium Brush 1/4in",2],["ST20L07","3903887","Br0185 8inx8in Premium Brush",1],["ST20L07","3736584","Br0186 8inx12in Premium Brush",2],["ST20L07","3099264","Br0217-a 3in Pellet Stove Brush",0],["ST20L07","0024802","Br0218-a 4in Pellet Stove Brush",2],["ST20L07","5808647","Br0240 1/4in Brush Pull Ring",2],["ST20L07","8193849","Ch0134 Stove&grill Blk Brushon",1],["ST20L07","3824158","Charcoal Lighter Fluid, 32 oz",0],["ST20L07","ZQFA1000","Dura Heat FA1000 Forced Air Rotor Kit All Models",1],["ST20L07","ZQFA1004","Dura Heat FA1004 Nozzle Kit For 170,000 BTU Heater",1],["ST20L07","ZQFA1006","Dura Heat FA1006 Pump Adjust Kit For All Models",1],["ST20L07","6445688","G-105C 1/4\" x 3/8\" Female Propane Gas Regulator",1],["ST20L07","1969328","Ga0153 1/4x6' Wh Fg Rope Only",1],["ST20L07","2373355","Ga0154 3/8x6' Wh Fg Rope Only",0],["ST20L07","4194346","Ga0155 Wh Fg Rope Only 1/2inx6",1],["ST20L07","4194353","Ga0156 Wh Fg Rope Only 5/8inx6",1],["ST20L07","4194320","Ga0157 3/4x6' Wh Fg Rope Only",1],["ST20L07","0528323","Ga0161 5/8x6' Wh Fg Tape Only",1],["ST20L07","5385364","Kk0044 Gas Fp Glass Cleaner",2],["ST20L07","5386230","Kk0050 Glass&masonry Cleaner",1],["ST20L07","5385398","Kk0057 Stove Polish Liquid 8oz",0],["ST20L07","5385406","Kk0059 Stove Polish Paste 6oz",0],["ST20L07","5385414","Kk0062 Castable Refractory Cement 12",1],["ST20L07","5385430","Kk0067-a S & F Mortar Grey",1],["ST20L07","5385448","Kk0075-a S & G Cement Black",2],["ST20L07","5385554","Kk0170 Stove Pipe Screws Hex",1],["ST20L07","5385570","Kk0197 Stove Paint Sb Black",1],["ST20L07","5385588","Kk0202 Silicone Black 10.3oz",1],["ST20L07","5385596","Kk0203 Silicone Clear 10.3oz",1],["ST20L07","5385604","Kk0205 Silicone Red 10.3oz",1],["ST20L07","5386255","Kk0283-a Hi-temp Cement Grey",0],["ST20L07","5385646","Kk0296-a S & F Mortar Buff",0],["ST20L07","5385661","Kk0305 Creosote Conditioner",1],["ST20L07","5385687","Kk0308 Refractory Cement Buff",1],["ST20L07","5386206","KK0312 Timberlite Firestarter",0,"ST20L07, ENDCAP27-28F"],["ST20L07","5385703","KK0313 Timberlite Firestarter",0,"ST20L07, ENDCAP27-28F"],["ST20L07","5385711","Kk0315 Glass Clnr/conditioner",0],["ST20L07","5385729","Kk0316 Flame-magik Crystals",2,"ST20L07, ENDCAP27-28F"],["ST20L07","5385737","Kk0317 Soot Remover Stick",0,"ST20L07, ENDCAP27-28F"],["ST20L07","F273701","Mr Heater 5' Hose Assembly",1],["ST20L07","5785985","Mr Heater Propane Quick Connect Coupling Kit",1],["ST20L07","5385653","Qt Black Furnace Cement Kk0304",0],["ST20L07","5388905","Squeez'n Light Fire Starter Viscous Gel, 24 oz",1,"ST20L07, ENDCAP27-28F"],["ST20L07","5385455","Stove Gasket Cement Black 16oz",1],["ST20L07","0202903","Thermocouple for Kozy World Vent-Free Gas Heaters (Prior to 2015)",0],["ST20L08","6429450","32000 Sears,kero Heat,comfort Glow Wick",1],["ST20L08","DH-31","B-Style Kerosene Ignitor",1],["ST20L08","DH-20","Battery Operated Siphon Pump",2,"ST20L08, ST26R04"],["ST20L08","6879217","D2022 Thermostat",1],["ST20L08","6543706","Galvanized Ash Shovel",0,"ST20L08, ENDCAP27-28F"],["ST20L08","5385547","Kk0159 Fireplace Gloves 1 Pair",0,"ST20L08, ENDCAP27-28F"],["ST20L08","ZQ2197663","Mini BBQ & Utility Lighter",2,"ST20L08, ENDCAP27-28F"],["ST20L08","6112536","S2022 Thermostat",1],["ST20L08","BC2D12","Sunwarm 5' Baseboard Heat",1],["ST20L08","TBD","Sunwarm Inbuilt Thermostat Kit Dbl Pole",0],["ST20L08","DH-10","Syphon Pump Manual 602a",1,"ST20L08, ST26R04"],["ST20L09","5386131","14\" X 2 1/4\" Floor Register",2],["ST20L09","5386081","15\" RG1626-A White Baseboard Reg",1],["ST20L09","5386107","18 IN. White Baseboard Reg RG1627-A",0],["ST20L09","5386040","30r 12x14 Floor Return Register Brown",1],["ST20L09","5386156","4x10 Brown Floor Register Rg2004",2],["ST20L09","5386164","4x12 Brown Floor Register",1],["ST20L09","5385877","4x12 White Floor Register RG0267",1],["ST20L09","1887728","Adj. Heat Deflector 10\"-14\"",1],["ST20L09","4029237","CQ100A-1039 30\" Thermocouple",1,"ST11R09, ST20L09"],["ST20L09","7993447","DR-06\" White Ceiling Diffuser 6in",1,"ST20L09, ST21R09"],["ST20L09","5386123","Floo Registerr 2 1/4x 12 Brn RG2000",1],["ST20L09","E1031139","Floor Grate Damper 4\" X 12\"",2],["ST20L09","5386115","Floor Register 2 1/4\"x10\" Brown Floor Register RG1998",1],["ST20L09","5385778","Grille,return 14x6 Wh",1],["ST20L09","ZQ5733910","Honeywell 5-1-1 Programmable Thermostat",1],["ST20L09","5385935","Imperial RG0297 12x4 Wall Reg White",0],["ST20L09","5386222","Return Air Grille White 10x6 RG0351",1],["ST20L09","5385802","Rg0179 2 1/4\"x12\" White Floor Register",1],["ST20L09","5386370","RG0223 3X10 FLoor Register",1],["ST20L09","5385851","RG0247 4\"x10\" White Floor Register",1],["ST20L09","5386008","RG0418 Wht Wall Return Grille 14 X 6",1],["ST20L09","5386347","RG3296 Floor Register White 4x8",0],["ST20L09","5386339","RG3297 4x8 Brn Floor Register",1],["ST20L09","ZQ2107514","RTH2300B1038/E1 Honeywell Programmable Thermostat",1],["ST20L09","6263271","Thermostat Cover Sm/med",1],["ST20L09","0177147","Thermostat RTH111B Digital Honeywell",1],["ST20L09","5385984","Wall Air Grille White 12x6 RGO385",1],["ST20L09","0275248","YCT30A Non-Programmable Heating Thermostat",1],["ST20L09","3212339","YCT87K Round Heat Thermostat",1],["ST20L09","1193622","YCT87N Round Heating/Cooling Thermostat",1],["ST21L01","102741","1\"x2x24\" grade Stakes ( 24 Per Bdl )",1],["ST21L01","6783526","1337 1x2x36 Grade Stakes ( 24 per bdl )",1],["ST21L01","6783534","1338 Grade Stakes 1x2x48 ( 24 per bdl )",1,"ST21L01, J-DOWN"],["ST21L01","16RTLNFT","16\" Tab Reflective Thermo Foil Ins",15],["ST21L01","FSTAKE","24\" Steel Form Stake",9,"ST21L01, J-DOWN"],["ST21L01","OSFV","Grandrib Vented Outside Filler CV-3",30,"ST21L01, C-DOWN RIGHT"],["ST21L02","JP36","Adjustable #36 Jack Post 1' 7\"- 3' 0\" 10-14,000#",2,"ST21L02, J-DOWN"],["ST21L02","JP55","Adjustable #55 Jack Post 2' 10\"- 4' 7\" 10-14,000#",1],["ST21L02","JP79","Adjustable #79 Jack Post 4' 5\"- 7' 9\" 8-12000#",2,"ST21L02, J-DOWN"],["ST21L02","JP84","Adjustable #84 Jack Post 4' 8\" - 8' 4\" 8-12,000#",2,"ST21L02, J-DOWN"],["ST21L03","SD10112R100","Simpson #10 x 1-1/2\" Galvanized Connector Screw, 100-pk",3,"ST21L03, CON-SALES 09"],["ST21L03","SD10112R500","Simpson #10 x 1-1/2\" Galvanized Connector Screw, 500-pk",2],["ST21L03","SD10212R100-R","Simpson #10 x 2-1/2\" Galvanized Connector Screw, 100-pk",1,"ST21L03, CON-SALES 09"],["ST21L03","SD9112R100","Simpson #9 x 1-1/2\" Galvanized Connector Screw, 100-pk",3,"ST21L03, CON-SALES 09"],["ST21L03","SD9212R100R","Simpson #9 x 2-1/2\" Galvanized Connector Screw, 100-pk",1],["ST21L03","SD9212R500","Simpson #9 x 2-1/2\" Galvanized Connector Screw, 500-pk",1],["ST21L03","THD50600H4SSF1","Simpson 1/2x 6\" Titen HD 304SS",3],["ST21L03","N10DHDG-R","Simpson 10D x 1-1/2\" HDG Connector Nail, 120-pk",3,"ST21L03, J-DOWN"],["ST21L03","10DHDG-R","Simpson 10D x 3\" HDG Connector Nail, 50-pk",1],["ST21L03","10D5HDG-R","Simpson 10Dx3\" HDG Connector Nail, 250-pk",1],["ST21L03","IS16-R","Simpson 16\" Insulation Support, 100-pk",2,"ST21L03, J-DOWN"],["ST21L03","16D5HDG-R","Simpson 16D x 3-1/2\" HDG Connector Nails, 200-pk",1,"ST21L03, J-DOWN"],["ST21L03","IS24-R","Simpson 24\" Insulation Support, 100-pk",2,"ST21L03, J-DOWN"],["ST21L03","BC40Z","Simpson 4\"x4\" Z-Max Post Cap/Base",3],["ST21L03","THDB62600H4SSF1","Simpson 5/8x 6\" Titen HD 304SS",3,"ST21L03, C-DOWN RIGHT"],["ST21L03","N8DHDG-R","Simpson 8D x 1-1/2\" HDG Connector Nail, 150-pk",2,"ST21L03, J-DOWN"],["ST21L03","A21","Simpson A21 1 1/2\" Angle",37],["ST21L03","BTB","Simpson BTB Brick Wall Tie",71,"ST21L03, J-DOWN"],["ST21L03","MP24","Simpson Mp24 2\"x4\" Prong Mending Plate",12,"ST21L03, J-DOWN"],["ST21L03","MP36","Simpson Mp36 3\"x6\" Prong Mending Plate",6,"ST21L03, J-DOWN"],["ST21L03","RPBZ","Simpson Retrofit Post Base Zmax",3],["ST21L03","TP15","Simpson Tp15 1 13/16\"x5\" Mending Plate",6],["ST21L03","TP35","Simpson Tp35 3 1/8\"x5\" Mending Plate",19],["ST21L03","TP37","Simpson Tp37 3 1/8\"x7\" Mending Plate",15],["ST21L03","TP411","Simpson Tp411 4 1/8\"x11\" Mending Plate",2],["ST21L03","ABA44Z","Simpson Z-max 4\"x4\" Post Base",6,"ST21L03, J-DOWN, CON-SALES 09"],["ST21L03","ABA66Z","Simpson Z-max 6\"x6\" Post Base",7,"ST21L03, CON-SALES 09, J-DOWN"],["ST21L03","A35Z","Simpson Z-max A35z Multi Purpose Angle",43,"ST21L03, J-DOWN"],["ST21L03","L50Z","Simpson Z-max L50z 5\" Angle",13,"ST21L03, J-DOWN"],["ST21L03","LUS24Z","Simpson Z-max Lus24z 2x4/6 Hanger",30,"ST21L03, J-DOWN"],["ST21L03","LUS26Z","Simpson Z-max Lus26z /JUS26-TZ 2x6/2x8 Hanger",49,"ST21L03, J-DOWN, CON-SALES 09"],["ST21L03","LUS28Z","Simpson Z-Max LUS28Z / JUS28-TZ 2X8 Hanger",67,"ST21L03, J-DOWN, CON-SALES 09"],["ST21L03","PB44Z","Simpson Z-max Pb44z 4\"x4\" Wet Post",3,"ST21L03, J-DOWN"],["ST21L04","SD8X1.25-R","Simpson #8 x 1-1/4\" Wafer-Head Screws, 100-pk",1,"ST21L04, J-DOWN"],["ST21L04","PSCL1532","Simpson 15/32\" Plywood H-Clip",39],["ST21L04","BCS2-2/4Z","Simpson 2-2X4 Post Cap Zmax",7,"ST21L04, J-DOWN"],["ST21L04","PSCL34","Simpson 3/4\" Plywood H-Clip",231,"ST21L04, J-DOWN"],["ST21L04","BC4Z-R","Simpson 4\"x4\" Z-Max Post Beam Cap",8],["ST21L04","PSCL58","Simpson 5/8\" Plywood H-Clip",304,"ST21L04, J-DOWN"],["ST21L04","LPC6Z","Simpson 6X Post Cap Adjust. Zmax",3,"ST21L04, CON-SALES 11"],["ST21L04","PSCL716","Simpson 7/16\" Plywood H-Clip",69],["ST21L04","DTT1Z-KT","Simpson Deck Tension Kit",1,"ST21L04, J-DOWN"],["ST21L04","DTT2Z","Simpson Deck Tension Tie W/105 Screws",5],["ST21L04","RTA2Z","Simpson Gate Repair Hanger",10,"ST21L04, J-DOWN"],["ST21L04","RTC2Z","Simpson Rigid Tie Connector",4],["ST21L04","LPC4Z","Simpson Z-max Lpc4z 4\"z4\"-6 Post Split",5],["ST21L04","LUS210Z","Simpson Z-max Lus210z 2x10/12/14 Hanger",92,"ST21L04, J-DOWN, CON-SALES 09"],["ST21L04","LUS26-2Z","Simpson Z-max LUS26-2z Double 2x6 Joist Hanger",5,"ST21L04, J-DOWN"],["ST21L05","PCFP10","Perma Column 10\" Footing Pad",4],["ST21L05","SDWC15600-KT","SDWC15600-KT 6\" Simpson Structural Wood Screw",4,"ST21L05, CON-SALES 02"],["ST21L05","ZQHUS1.81/10","Simpson 1-3/4\" x 9-1/2\" Face Mount LVL Hanger",15],["ST21L05","LRU210Z","Simpson 2\"x10\" Slopeable Rafter Hanger",11,"ST21L05, J-DOWN"],["ST21L05","TSBR2-24","Simpson 24\" Truss Spacer Bracer",64,"ST21L05, C-DOWN RIGHT"],["ST21L05","LUC210Z","Simpson 2x10 Zmax Concealed Face Hanger",4],["ST21L05","LUC26Z","Simpson 2x6 Zmax Concealed Face Hanger",3],["ST21L05","PC6Z","Simpson 6X Post Cap Zmax",2],["ST21L05","DJT14Z","Simpson Deck Joist Tie",3,"ST21L05, J-DOWN"],["ST21L05","H1AZ","Simpson H1Z Z-max Rafter Tie Down",71,"ST21L05, J-DOWN, CON-SALES 09"],["ST21L05","H25AZ","Simpson H25AZ Z-Max Rafter Tie Down",55,"ST21L05, J-DOWN, CON-SALES 09"],["ST21L05","LTB20","Simpson Ltb20 Nail It Bridging",30,"ST21L05, J-DOWN"],["ST21L05","LTB40","Simpson Ltb40 2x8,2x10 Bridging 1pc.",110,"ST21L05, J-DOWN"],["ST21L05","LU26R18","Simpson LU26R-18 2x6/8 Rough Joist Hanger",22,"ST21L05, J-DOWN"],["ST21L05","NS1","Simpson Ns1 11/2\"x3\" Nail Stopper Shield",12],["ST21L05","NS2","Simpson Ns2 11/2\"x6\" Nail Stopper Shield",13,"ST21L05, ST7R05, J-DOWN"],["ST21L05","LSCZ","Simpson Stair Stringer Hanger (25)",3],["ST21L05","LUS210-2Z","Simpson Z-max Lus210-2z 2/10 Dbl Hanger",7,"ST21L05, CON-SALES 11"],["ST21L05","LUS28-2Z","Simpson Z-max Lus28-2z 2x8/10 Dbl Hanger",3,"ST21L05, J-DOWN"],["ST21L05","TA9ZR","Simpson Z-max Ta9z Stair Angle",4],["ST21L06","9443854","Nuvo 12\" Black Strap Hinge, 2-pk",1],["ST21L06","9444423","Nuvo 13\" Black Self-Closing Gate Spring",1],["ST21L06","9444134","Nuvo 15\"x15\" Square/Diamond Black Fence & Gate Insert",1],["ST21L06","9444621","Nuvo 18\" Black Cane Bolt",1],["ST21L06","9444589","Nuvo 3.5\" Black Pyramid Post Cap (Friction Fit)",1],["ST21L06","9444332","Nuvo 3.5\" Black Pyramid Post Cap w/ Screws",1],["ST21L06","9444548","Nuvo 4\" Black Tee Hinge",1],["ST21L06","9443870","Nuvo 5.5\" Black Pyramid Post Cap (Friction Fit)",1],["ST21L06","9444357","Nuvo 5.5\" Black Pyramid Post Cap w/ Screws",1],["ST21L06","9444555","Nuvo 6\" Black Tee Hinge, 2-pk",1],["ST21L06","9443805","Nuvo 6\" Decorative Tee Hinge, 2-pk",1],["ST21L06","9444415","Nuvo 8\" Black Slide Bolt Latch",1],["ST21L06","9444563","Nuvo 8\" Black Tee Hinge, 2-pk",1],["ST21L06","9444167","Nuvo 9\"x17\" Black Rectangular Gate Insert",1],["ST21L06","9444217","Nuvo Black Deluxe Traditional Post Latch",1],["ST21L06","9444258","Nuvo Black Gate Corner Frame Brace & Hinge Kit",1],["ST21L06","9444274","Nuvo Black Gate Handle Pull",1],["ST21L06","9444282","Nuvo Black Heavy-Duty Gate Latch & Catch",1],["ST21L06","9444308","Nuvo Black Spring Loaded Latch & Catch",1],["ST21L06","9444597","Nuvo Black Wooden Gate Hardware Kit",1],["ST21L06","9444290","Nuvo Heavy Duty Black Gate Corner Frame Brace & Hardware Kit",1],["ST21L06","9443813","Nuvo Heavy-Duty Black Decorative Gate Kit",1],["ST21L07","9445347","Nuvo 2\"x2\"x38\" Black Textured Steel Railing Post",2,"ST21L07, ST21L08"],["ST21L07","9443789","Nuvo 26\" Round Black Steel Baluster w/ Connector, 30-pk",1],["ST21L07","9444399","Nuvo 26\" Round Black Steel Baluster, 10-pk",0],["ST21L07","9444498","Nuvo 26\" Square Black Steel Baluster, 10-pk",1],["ST21L07","9444373","Nuvo 32\" Rectangular Black Steel Baluster, 10-pk",1],["ST21L07","9444407","Nuvo 32\" Round Black Steel Baluster, 10-pk",1],["ST21L07","9444209","Nuvo 32\" Round Black Steel Baluster, 30-pk",2],["ST21L07","9444506","Nuvo 32\" Square Black Steel Baluster, 10-pk",1],["ST21L07","9444381","Nuvo 38\" Rectangular Black Baluster, 10-pk",1],["ST21L07","9443755","Nuvo 4\"x4\" Black Aluminum 2-Piece Post Base",1],["ST21L07","9444324","Nuvo 4\"x4\" Black Post Base/Post Cap Adapter",1],["ST21L07","9443763","Nuvo 6\"x6\" Black Aluminum 2-Piece Post Base",1],["ST21L07","9443581","Nuvo 6'x42\" Predrilled Railing Kit",1],["ST21L07","9445354","Nuvo Black Aluminum Textured Handrail Kit",1],["ST21L07","9443797","Nuvo Black Level Rail Connector Bracket, 4-pk",0],["ST21L07","9445321","Nuvo Side-to-Side Swivel Bracket",1],["ST21L07","9443599","Nuvo Stair Rail Connector for Round Balusters, 20-pk",1],["ST21L07","9444449","Nuvo Surface Mount Level Rail Connector for Round Balusters, 20-pk",1],["ST21L07","9444472","Nuvo Surface Mount Level Rail Connector for Square Balusters, 20-pk",1],["ST21L07","9444480","Nuvo Surface Mount Stair Rail Connectors for Square Balusters, 20-pk",1],["ST21L08","9445305","Nuvo 72\"W x 34\"H Black Textured Steel Railing",1],["ST21L08","9445313","Nuvo 72\"W x 34\"H Black Textured Steel Stair Railing",1],["ST21L09","9445339","Nuvo 2\"x2\"x44\" Black Textured Steel Railing Post",2],["ST21R01","T1001G","100 Clear Thin Spread VCT Adhesive, 1 Gallon",1],["ST21R01","8298879","24\" Black Vinyl Bullnose Stair Tread",0,"ST21R01, NRR"],["ST21R01","6036313","3.5 Gal. Custom Acrylic Ceramic Tile Adhesive",4,"ST21R01, ST21R02"],["ST21R01","3M7732","3M 2\" Black Heavy-Duty Anti-Slip Tape (Ln-ft)",21],["ST21R01","1700814","663-044 Exterior Carpet Adhesive Gal.",3,"ST21R01, ST21R02"],["ST21R01","712HD","Bullet 20\" Heavy Duty Pull Bar",2],["ST21R01","20945","Carpet Masking Tape",3],["ST21R01","ROB1049","Double Tap Reversible Tapping Block",4],["ST21R01","9298431","Henry 444 FRP Panel Adhesive, 1 Gallon",3],["ST21R01","6931331","Laminate/Wood Flooring Installation Kit",1],["ST21R01","1PRM20001G","Proma Pro Mastic 2000 Tile Adhesive, 1 Gallon",0],["ST21R01","PROMASPRIME1C","Proma Pro Superprime 1C, 1 gallon",1,"ST21R01, ST21R02"],["ST21R01","QBOND-ONE","QBond-One Multi-Function Flooring Adhesive, 1 gallon",2],["ST21R01","TARADH2QBONE4G","QBond-One Multi-Function Flooring Adhesive, 4 Gallons",2],["ST21R01","DT-65","Tarkett Low Gloss Seam Sealer (~75' of Seam)",1],["ST21R01","FRO4054","Titebond 4gal. Frp Adhesive",3,"ST21R01, NRR"],["ST21R01","ZQ200MB","Universal Shear Mounting Brackets",2],["ST21R02","7619000","663-034 Exterior Carpet Adhesive Quart",3],["ST21R02","AAT432GAL","AAT432 Cove Base Adhesive 1 Gal",4],["ST21R02","1002142","Blue Bear Liquid Mastic and Adhesive Remover 1 qt",2],["ST21R02","8313587","Cove Base Adhesive 30 oz",2],["ST21R02","D00142","DAP Weldwod Multi-Purpose Floor Adhesive Gal",1,"ST21R02, NRR"],["ST21R02","D25054","Dap Weldwood Cove Base Adhesive Gal",1],["ST21R02","D25053","Dap Weldwood Cove Base Adhesive Qt",1],["ST21R02","D00137","DAP Weldwood Floor Tile Adhesive Gal",1],["ST21R02","D00141","DAP Weldwood Multi Purpose Floor Adhesive Qt",1],["ST21R02","CB01417","GAL custom Acrylic 4000 Ceramic Tile Mastic",1],["ST21R02","4312344","Henry 430 Thin Spread Tile Adhesive",5,"ST21R02, NRR"],["ST21R02","7203128","Henry 444 FRP Panel Adhesive 4 Gal.",3],["ST21R02","LQWAF3","LQWAF3 Redgard Waterproofing 3.5 gal.",1],["ST21R02","1PRM80101G","Proma Pro 8010 Pressure Sensitive LVT Adhesive, 1 Gallon",1],["ST21R02","1PRM80104G","Proma Pro 8010 Pressure Sensitive LVT Adhesive, 4 Gallons",1,"ST21R02, NRR"],["ST21R02","1PRM20001QT","Proma Pro Mastic 2000, 1 Quart",1],["ST21R02","CB01411","QT Custom Acrylic 4000 Ceramic Tile Mastic",1],["ST21R02","ZQ8506743","Wood Flooring Adhesive Gal",4],["ST21R03","8893612","35090 Dap Masonry Bonding Liq Gal",5,"ST21R03, ST22R02"],["ST21R03","T150050","4\" x 66' Carpet Seaming Tape",0],["ST21R03","263360","59184 Dap Ready Mix Floor Leveler 1 Qt",2],["ST21R03","264539","93161 M-D 4\" x 20' Adhesive Back Brown Vinyl Wall Base",1],["ST21R03","MD5322078","93203 M-D 4\"x20' Adhesive Back White Vinyl Cove Base",1],["ST21R03","270385","Custom Qt Premixed Concrete Patch",1,"ST21R03, ST22R02"],["ST21R03","6201677","DAP Hydraulic & Anchoring Cement, 10 lb",2,"ST21R03, ST22R03"],["ST21R03","7866015","Henry Cement Underlayment 10#",2],["ST21R03","MD9946385","Md 4\"x20' Black Adh Roll Vinyl Cove Base",1],["ST21R03","MD75275","Md 4\"x4' Almond Cove Base",6],["ST21R03","MD75218","Md 4\"x4' Black Cove Base",1],["ST21R03","MD75234","Md 4\"x4' Brown Cove Base",5],["ST21R03","MD75291","Md 4\"x4' Silver Gray Cove Base",5],["ST21R03","MD75317","Md 4\"x4' Snow White Cove Base",6],["ST21R03","MTSG50","MTSG50 Gray Versabond Thin-set 50lb.",2,"ST21R03, NRR"],["ST21R03","4776621","SDS25 Custom Speedset Thin-Set Gray 25lb.",1],["ST21R03","S875","Tarkett 6\" x 60' Floating Seam Tape (Wood/Concrete)",1],["ST21R03","MTSG25","Versa Bond Gray Thin Set, 25 lb",1,"ST21R03, NRR"],["ST21R04","310239","05550 6\" Disposable Plastic Adhesive Spreader",2],["ST21R04","6979090","11 Bead Hd Adhesive Spreader",6],["ST21R04","6498109","16902 Glass/tile Drill Bit1/4",1],["ST21R04","6499008","16904 Glass/tile Drill Bit 3/8",1],["ST21R04","10520","2\" Putty Knife",1],["ST21R04","786489","3\" V-notch Knife 00033",1],["ST21R04","6275606","43 Marshalltown 9\"x4\" Tile Rubber Grout Float",1],["ST21R04","2456325","49112 MD Tile Trowel 11 in.Square Notch",1],["ST21R04","2863421","6262 Marshalltown QLT 3/16\" V-Notch Trowel",2],["ST21R04","9398116","780SD Marshalltown 1/4\"x3/16\" V-Notch Trowel",1],["ST21R04","2630481","8\" Rubber Blade Grout Spreader",1],["ST21R04","313831","972 Marshalltown QLT 1/16\" Square-Notched Trowel",2],["ST21R04","313858","973 Marshalltown 1/4\" Square-Notched Trowel",1,"ST21R04, CON-SALES07"],["ST21R04","1972702","975200 Grout Brush Swivel",0],["ST21R04","324152","977 Marshalltown QLT Adhesive Spreader",1],["ST21R04","3221652","ARTU 02820 1-3/8\" Tile Hole Saw",1],["ST21R04","6498489","Black & Decker 5/16\" Glass and Tile Drill Bit B&D",2],["ST21R04","5705389","Grout Remover Replacement Blades",1],["ST21R04","4299749","Henry 544 Floor Leveler 40#",7],["ST21R04","7492184","Libman 3.5\" Tile & Grout Brush",1],["ST21R04","4940276","M-d Grout Spreader 49174",2],["ST21R04","49118","M-D Rubber Grout Float",1],["ST21R04","2941144","M-d Tile Grout Saw",4],["ST21R04","7481740","M-D Tile Nippers",1],["ST21R04","1892439","MC Sq. Teeth Trowel 4.25 x 9.25",3],["ST21R04","1890615","MC V Notch FRP Trowel 4.25 x 9.25",2],["ST21R04","MD3535069","MD Epoxy Grout Float 49829",1],["ST21R04","0154138","MD Grout Margin Float",1],["ST21R04","5678131","MD Rubber Grout Float 49827",1],["ST21R04","348172","MRF94 Marshalltown QLT 9\"x4\" Molded Black Rubber Float",2],["ST21R04","330555","RRF94C Marshalltown QLT 9\"x4\" Coarse Grit Rubber Float",2],["ST21R04","302279","RRF94F Marshalltown 9\"x4\" Fine Grit Rubber Float",1],["ST21R04","302392","Rw121/2 Replacement Steel Cutter Wheel",0,"ST11R01, ST21R04"],["ST21R04","2SSETA50G","Schluter All Set Modified Grey Thin-Set Mortar, 50 lb",2,"ST21R04, NRR"],["ST21R04","1889799","Smooth Edge Trowel 4.25 x 9.25",1,"ST21R04, CON-SALES 09"],["ST21R04","1623651","Tile, Stone, And Marble Coping Saw 49074",2],["ST21R04","1892843","U Notch Trowel 4.25 x 9.25",1],["ST21R05","ICEWHITE3X6","802536 Ice White 3\"x6\" Subway Tile, 12.5 sq-ft/100-pk ctn",4,"ST21R05, ST21R06, NRR"],["ST21R05","7231871","M-d Tile & Grout Sponge Lg",6],["ST21R05","1MAPUF2G50","Mapei Ultraflex 2 Thinset Grey 50#",1,"ST21R05, NRR"],["ST21R05","LAT268500202","Permacolor Colorant Almond # 85",3],["ST21R05","LAT260000102","Permacolor Select Base 10#",2],["ST21R05","LAT264400202","Permacolor Select Base Bright White #44",2],["ST21R05","LAT264000202","Permacolor Select Base Latte Colorant # 40",2],["ST21R05","LAT268700202","Permacolor Select Stormy Grey # 87 colorant packet",2],["ST21R05","1PRMPFSG50","Proma Pro Flex Select Grey Thinset, 50 lb",3],["ST21R05","1PRMPFSW50","Proma Pro Flex White Thinset, 50 lb",1],["ST21R05","PROMALIQUID50","Proma Pro Liquid Finish RS Floor Leveler, 50 lb",2],["ST21R05","VANSEA226188","Van Hearron Grout Once 48oz",2,"ST21R05, ST21R06"],["ST21R06","3424371","00005 Stone Spray-n-seal Quart",1],["ST21R06","9572942","1/4\" Mj-t80806 Tile Spacers Cross",1],["ST21R06","6964662","5/16\" Tile Spacers 100PK",2],["ST21R06","1PRMGONE511G","Arctic White Pre-Mixed Grout, 1 Gallon",1],["ST21R06","GBWASHER","Go Board 1-1/4\" Washer & 1-5/8\" Screw, 100-pk",1],["ST21R06","GBSEALANT","Go Board Pro Sealant, 10.3 oz",4],["ST21R06","7289051","Grout & Tile Silicone Sealer, 24 oz",1],["ST21R06","2514719","Grout Haze Remover Quart",4],["ST21R06","ZQ6515746","Homax Tile & Grout Cleaner, 22 oz",3],["ST21R06","ICEWHITEBN3X6","Ice White 3\" x 6\" Bull Nose Subway Tile S4369 (Each)",7],["ST21R06","7855000","Mj-t804300c Tile Cutter 12\"",1],["ST21R06","6743553","Mj-t80803 Tile Spcr 1/8 Cross",1],["ST21R06","7884406","Mj-t80805 Tile Spcr 3/16 Cross",3],["ST21R06","1PRMMAX5125","Pro Max Grout Arctic White 25",2],["ST21R06","PROFINEPATCH","Proma Creamy Profine Patch, 10 lb",1],["ST21R06","1PRMMAX0410","Proma Pro Max 2.0 Charcoal Grout, 10 lb",3],["ST21R06","1PRMMAX0425","Proma Pro Max 2.0 Charcoal Grout, 25 lb",4],["ST21R06","PROPATCHNM40","Proma Pro Patch NM (Non-Modified), 40 lb",1],["ST21R06","PROPATCH40","Proma Pro Patch, 40 lb",1],["ST21R06","6515639","Tile/Grout Coating Whitener 4.3oz",1],["ST21R07","MD79152","MD 1 1/2 Carpet Metal Gold 72\"",3],["ST21R07","MD78071","Md 1 1/2 Carpet Metal Silver 36\"",1],["ST21R07","MD78154","Md 1 1/2 X 1/2 Carpet Metal Silver 72\"",1],["ST21R07","MD79053","Md 1 3/8 X 1/2 Carpet Metal Gold",1],["ST21R07","MD78055","Md 1 3/8 X 1/2 Carpet Metal Silver 36\"",1],["ST21R07","MD79137","Md 1 3/8x1/2 Carpet Metal Gold 72\"",2],["ST21R07","MD78139","Md 1 3/8x1/2 Carpet Metal Silver 72\"",2],["ST21R07","MD79244","Md 2\" Carpet Trim A824hg3",1],["ST21R07","MD79251","Md 2\" Carpet Trim A824hg6",1],["ST21R07","MD78212","Md 2\" Carpet Trim A824hs3 2x36",2],["ST21R07","MD78220","Md 2\" Carpet Trim A824hs6",1],["ST21R07","MD11742","Md 36\" X 3 1/2\" X 3/4\" Ext Oak Threshold",1,"ST21R07, ST25L04"],["ST21R07","MD79103","Md 72\" Gold Carpet Metal Stair Edging",2],["ST21R07","MD79095","Md 72\" Seambinder Gold Carpet Metal",1],["ST21R07","MD78097","Md 72\" Silver Carpet Metal",0],["ST21R07","MD66472","MD Carpet Trim 1-3/8x72",1],["ST21R07","MD85365","MD Carpet Trim 1-7/16in Unfinished 1-7/16x72",2],["ST21R07","MD85415","MD Carpet Trim 2x36 Smooth Oak",2],["ST21R07","MD85423","MD Carpet Trim 2x72",1],["ST21R07","MD43856","MD Carpet Trim Fltd Pwtr 72",0],["ST21R07","MD40122","MD Carpet Trim Widemetal 72",2],["ST21R07","MD40126","MD Carpet Trim Widemetal 72",1],["ST21R07","MD85357","MD Carpet Trim Wood Unfinished 1-7/16X36",0],["ST21R07","MD43854","MD Pewter Carpet Tr 1.38x36",1],["ST21R07","MD43860","MD Pewter Carpet Trim 2x72\"",1],["ST21R07","MD43320","MD Reducer Flute 36in Beige",2],["ST21R07","MD43318","MD Reducer Flute 36in Nickle",1],["ST21R07","MD43319","MD Reducer Flute 36in Spice",1],["ST21R07","MD79079","MD S.br Carpet Trim1-3/8x36",1],["ST21R07","MD43874","MD Seam Binder 1-1/4x72 Pewter",1],["ST21R07","MD43872","MD Seam Binder Fluted 36 In",1],["ST21R07","MD40134","MD Seam Binder Wide1-1/4x72",1,"ST21R07, ST25L05"],["ST21R07","MD40138","MD Seam Binder Wide1-1/4x72",3],["ST21R07","MD85621","MD Seambinder 1-3/4x36in Oak Unfinished 36in",3],["ST21R07","MD85043","MD Seambinder 1-3/4x72in Oak Unfinished 72in",2],["ST21R07","MD85639","MD Seambinder 2-1/2x36 Oak Unfinished 36in.",1],["ST21R07","MD85092","MD Seambinder 2-1/2x72 Oak Unfinished 72in",1],["ST21R07","MD85613","MD Seambinder 3x36 Oak Unfinished 3x36in",1],["ST21R07","MD43310","MD Stair Edge Flute 36 Nickle",1],["ST21R07","MD43309","MD Stair Edge Flute 36 Silver",1],["ST21R07","MD43311","MD Stair Edge Flute 36 Spice",3],["ST21R07","MD43880","MD Stair Edging 72\" Pewter",1],["ST21R07","MD48941","MD T-moulding 36in Hardwood Unfinished",1],["ST21R07","MD48937","MD T-moulding 72in Hardwood Unfinished",1],["ST21R07","MD79012","MD79012 36\" Seam Binder",1],["ST21R07","11924","Threshold Flat Hardwood 3x3/8x36",1,"ST21R07, ST25L04"],["ST21R07","1846518","THRESHOLD OAK 5/16X1-3/4X36 IN",1,"ST21R07, ST25L04"],["ST21R08","2SDITRA150","Ditra 3'-3\" x 46'-3\" (150 sq-ft) Uncoupling & Waterproofing Membrane",1],["ST21R08","2SKERBAND5M","Kerdi-Band 5\" x 16'-5\" Waterproofing Strip",1],["ST21R08","2SA100","Schluter Schiene Edge Trim 3/8\" x 8' Non-Anodized Aluminium",3],["ST21R08","2SAE100","Schluter Schiene Edge Trim 3/8\" x8' Brushed Nickle",0],["ST21R09","260932","#106 Wall Cap Alum",1,"ST10R09, ST21R09"],["ST21R09","314GDE","102 Alum 90 Elbow",1],["ST21R09","FT260","2\"x150' Foil Tape 3M",2],["ST21R09","FT350","3\"x150' Foil Tape",6],["ST21R09","6933402","6\" Galv Wall Stack Boot 10x3x6",1],["ST21R09","6933097","Galv Register Boot 10x3x6\" GV2450",1],["ST21R09","6187611","Galv Wall Stack Elbow 10 x 3",1],["ST21R09","0136614","Galv Wall Stack Elbow 10 x 3-1/4 Shortway",0,"ST21R09, ST9909"],["ST21R09","439822","Gv0626-c Galv Register Boot 4x10x6 30ga",1],["ST21R09","439993","Gv0699-c Galv Register Boot 21/4x12x6 30",0],["ST21R09","439939","Gv0704-c Galv Register Boot 4x10x6 30ga",1],["ST22L01","6383434","11943 Masonry Brush 6-1/2\" 4 Row",1,"ST22L01, CON-SALES 09"],["ST22L01","772239","11956 Masonry Brush 6.5\"",5],["ST22L01","6369672","3 Knot Tampico Roof Brush 11941",1],["ST22L01","5FCVOC","5 Gal Emulsion Foundation Coating Solvent Free",1,"ST22L01, NRR"],["ST22L01","5ARC","Aluminum (fibered) Roof Coating, 4.75 Gallons",2,"ST22L01, ST22L03, NRR"],["ST22L01","5FRC","Fiber Roof Coating 4.75 Gallon (Asphalt)",2,"ST22L01, ST22L02, NRR"],["ST22L01","772220","Masonry Coat Brush 11937",1],["ST22L02","ASPHPRIMER","17oz Can Henry Asphalt Primer HE104Q aerosol",2],["ST22L02","3.5ERC","3.5 Gal Wet Dry HE208 Elastic Roof Cement",1],["ST22L02","9059015","4\"x150' White Roof Repair Tape",1],["ST22L02","T1301","48\" Slide In Replacement Squeege Blade Sealmaster #T1301",1,"ST22L02, J-UP03"],["ST22L02","6396881","7\" Tapered Tampico Roof Brush 11945",1],["ST22L02","6859847","7\" Threaded Tampico Roof Brush 11949",2],["ST22L02","1ARC","Aluminum (fiber) Roof Coating .90 Gallon",1],["ST22L02","1BNC","Cold Roof Blind Nailing cement.90 Gal",1],["ST22L02","D18268","DAP Black Roof Sealant, 10.1 oz",2],["ST22L02","1FRC","Fiber Roof Coating .90 Gallon",1],["ST22L02","GP15252","GacoPatch Gray Roof Sealant, 2 Gallons/100 sq-ft",3,"ST22L02, NRR"],["ST22L02","GACSRCG1","GacoRoof Gray Silicone Coating, 1 Gallon",3],["ST22L02","GACSRCG5","GacoRoof Gray Silicone Coating, 5 Gallons",3],["ST22L02","GCWASH1G","GacoWash Concentrated Cleaner, 1 Gallon",1,"ST22L02, NRR"],["ST22L02","G55103","Geocel 4500 Roof Bonding Black Sealant, 10 oz",48],["ST22L02","3298627","Nmm50 Znc Moss/mildew Prevent",2],["ST22L02","1PRC","Plastic Roof Cement .90 Gallon",2,"ST22L02, NRR"],["ST22L02","5PRC","Plastic Roof Cement 4.75 Gallon",1,"ST22L02, NRR"],["ST22L02","6ASF","Srg 150 6\"x150' Roof Repair",1],["ST22L02","6012488","Srg25 6\"x25'fibrglass Roof Rpr",1],["ST22L02","TUBEERC","Wet/Dry Plastic Roof Cement, 10.1 oz",10],["ST22L03","WAMG","1 Gal. Thermo Lube Winter Add Mix Anti Hydro Quikrete",3,"ST22L03, ST22R03, NRR"],["ST22L03","6281497","2504 Fixd Roof Bracket 45deg 6in",3],["ST22L03","5BNC","4.75 Gallon Blind Nailing Roof Cement Cold roof",4,"ST22L03, NRR"],["ST22L03","RBS26","6\" 90 Deg Fixed Roof Bracket 2502",3],["ST22L03","9716622","Black Jack 700 Elastomeric White Roof Coat Gallon",1],["ST22L03","LH","D-rung / Std. Ladder Hook W/ Wheel",2],["ST22L03","LCF","Driveway Liquid Crack Filler, 0.90 Gallon",1],["ST22L03","1403799","Elasto-Kool 700 7-year White Roof Coating, 5 Gallons",1,"ST22L03, NRR"],["ST22L03","1ERC","HE208 0.9 Gallon Wet/Dry Elastic Roof Cement",2,"ST22L03, NRR"],["ST22L03","ARB2500","Model #2500 10\" Red Adj. Roof Bracket",3],["ST22L03","FRB2501","Model 2501 10\" Red Fixed Roof Bracket",3],["ST22L03","M1130G","Prep Seal Oil Spot Primer Sealmaster RTU Gallon",1,"ST22L03, NRR"],["ST22L03","COBRA6","Sashco Cobra Through the Roof, 6-pk",2,"ST22L03, ENDCAP11-12F, CON-SALES 15"],["ST22L03","14061","Sashco Through The Roof Black Caulk, 10.5 oz",36,"ST22L03, ST2L07, CON-SALES 15"],["ST22L03","14010","Sashco Through The Roof Clear Caulk, 10.5 oz",60,"ST22L03, ST2L07, ENDCAP11-12F, SR11, CON-SALES 15"],["ST22L03","14030","Sashco Through the Roof White Caulk, 10.5 oz",1,"ST22L03, ST2L07, CON-SALES 15"],["ST22L03","14004G","Sashco Through The Roof, 1 Gallon",2,"ST22L03, ENDCAP11-12F"],["ST22L03","14003Q","Sashco Through The Roof, 1 Quart",1,"ST22L03, ENDCAP11-12F"],["ST22L04","ZQ3658416","Classic Rail 6ft. Railing (1-1/4)",2],["ST22L06","8027211","1-1/2\" x 8\" Composite Shims, 32-pk",1,"ST22L06, E-6, CON-SALES 15"],["ST22L06","SHIM","1-3/8\" x 15\" Cedar Shims, 42-pk",23,"ST22L06, E-6, CON-SALES 15"],["ST22L06","7020423","1-3/8\" x 7-3/8\" Pine Shims, 12-pk",48,"ST22L06, E-6, CON-SALES 15"],["ST22L06","TYVEKTAPE","1.88\" x 164' Tyvek White Tape",3,"ST22L06, ST22L07, ST2L02"],["ST22L06","2NDCLEAR","BDL Grade C 2ND Clear White Cedar Shingles",27,"ST22L06, E-6"],["ST22L06","34UNDER","BDLE 3&4 10/10 Utility Under coarse Cedar Shingles",13],["ST22L06","FMDFC1GAL","FastenMaster Deck Frame Coating, 1 Gallon",3],["ST22L06","DFB1225","Post & Deck Barrier Flashing 12\"x25'",2,"ST22L06, ST22L07"],["ST22L06","79431","Protecto 5-1/2\" x 7' Dual Guard Threshold Tape",3,"ST22L06, ST22L07"],["ST22L06","ZIPSTRETCH","Roll 6\"x75' Zip Stretch Tape S-20009 Huber",2,"ST22L06, ST22L07"],["ST22L06","ZIPLIQUID","Zip Liquid Flash 29 oz Tubes Huber S-20005",2,"ST22L06, CON-SALES 11"],["ST22L07","4MC6100","4 Mil Poly Clear 6' X 100'",1,"ST22L07, ST22R09, E-7"],["ST22L07","4150SFT","4\"x150' DuPont StraightFlash Tape",1,"ST22L07, BUILDING I"],["ST22L07","TITESEAL4","4\"x33'' Self Adhering Flashing Tape",2],["ST22L07","ZIPTAPE9","9\"x50' Huber ZIP Flashing Tape",16,"ST22L07, CASHIER04, CON-SALES 11"],["ST22L07","975FWT","9\"x75' DuPont Flashing Tape",0,"ST22L07, BUILDING I"],["ST22L07","79442","Protecto 4\" x 50' Super Stick Deck Joist Tape",8,"ST22L07, CON-SALES 16"],["ST22L07","79402","Protecto 4\" x 75' Super Stick Building Tape",6],["ST22L07","79434","Protecto 5-1/2\" x 25' Triple Guard Energy Sill Sealer",2],["ST22L07","79403","Protecto 6\" x 75' Super Stick Building Tape",5,"ST22L07, J-UP05"],["ST22L07","79428","Protecto 9\" x 50' Butyl Sill Tape",1],["ST22L07","P9DOORKIT","Protecto Door Flashing Install Kit",6],["ST22L07","ZIPTAPE","Roll 3-3/4\"x90' Huber ZIP Flashing Tape",85,"ST22L07, CASHIER04, CON-SALES 11, E-4"],["ST22L07","ZIPTAPE6","Roll 6\"x75' Huber ZIP Flashing Tape",7,"ST22L07, CON-SALES 11, E-4"],["ST22L08","1238WRAP","1/2\" x 3/8\"Wall x 6' Foam Pipe Insulation w/Adhesive Strip",11],["ST22L08","3438WRAP","7/8\" x 3/8\"Wall x 6' Pipe Wrap Insulation, Self Sealing",2],["ST22L08","3100T","Tyvek 3' x 100' House Wrap",1,"ST22L08, BUILDING I, CASHIER06, CON-SALES 11"],["ST22R01","MS112WSW","#10 x 1-1/2\" Bright White Screws, 250-pk",6,"ST22R01, J-DOWN"],["ST22R01","MS112WSB","#10 x 1-1/2\" Brown Screws, 250-pk",8,"ST22R01, J-DOWN"],["ST22R01","MS112WSC","#10 x 1-1/2\" Charcoal Screws, 250-pk",5,"ST22R01, J-DOWN"],["ST22R01","MS112WSFG","#10 x 1-1/2\" Forest Green Screws, 250-pk",4,"ST22R01, J-DOWN"],["ST22R01","MS112WSG","#10 x 1-1/2\" Galvalume Screws, 250-pk",7,"ST22R01, J-DOWN"],["ST22R01","MS2WSBL","#10 x 2\" Black Screws, 250-pk",3,"ST22R01, C-DOCK MIDDLE, J-DOWN"],["ST22R01","MS2WSW","#10 x 2\" Bright White Screws, 250-pk",5,"ST22R01, J-DOWN"],["ST22R01","MS2WSB","#10 x 2\" Brown Screws, 250-pk",4],["ST22R01","MS2WSC","#10 x 2\" Charcoal Screws, 250-pk",2,"ST22R01, J-DOWN"],["ST22R01","MS2WSFG","#10 x 2\" Forest Green Screws, 250-pk",3,"ST22R01, J-DOWN"],["ST22R01","MS2WSG","#10 x 2\" Galvalume Screws, 250-pk",4],["ST22R01","MS212WSBL","#10 x 2-1/2\" Black Screws, 250-pk",2,"ST22R01, J-DOWN"],["ST22R01","MS212WSW","#10 x 2-1/2\" Bright White Screws, 250-pk",2,"ST22R01, J-DOWN"],["ST22R01","MS212WSB","#10 x 2-1/2\" Brown Screws, 250-pk",1,"ST22R01, J-DOWN"],["ST22R01","MS212WSC","#10 x 2-1/2\" Charcoal Screws, 250-pk",1],["ST22R01","MS212WSFG","#10 x 2-1/2\" Forest Green Screws, 250-pk",2,"ST22R01, J-DOWN"],["ST22R01","MS212WSG","#10 x 2-1/2\" Galvalume Screws, 250-pk",2],["ST22R01","BST25","3/16\" x 1/4\" x 25' Butyl Tape",8],["ST22R01","UF19","Expanding Universal Filler 1\"x1\"x19'",5],["ST22R01","ISFG","Inside Filler Strip 3/4\"x36\" Grandrib/Classic Rib",273],["ST22R01","OSFG","Outside Filler Strip 3/4\"x36\" Grandrib/Classic Rib",143],["ST22R01","SGS","Seamermate Gray Gutter & Snow Guard VOC Sealant, 10 oz",1,"ST15R04, ST22R01"],["ST22R01","SNOJAX","SNO JAX II 6\" x 3-1/2\" Snow Guard",143,"ST22R01, ST22R02, J-DOWN"],["ST22R01","SB-190","Surebond Everseal Adhesive Sealant, 10.3 oz",4],["ST22R02","0739300","07301 Damtite Hydraulic Cement, 2.5 lb",1],["ST22R02","131701","10 OZ Brown Liquid Cement Color 1317-01 quikrete",2],["ST22R02","131702","10 OZ Buff Liquid Cement Color 1317-02 quikrete",1],["ST22R02","131700","10 OZ Charcoal Liquid Cement Color 1317-00 quikrete",2],["ST22R02","131703","10 OZ Red Liquid Cement Color 1317-03 quikrete",1],["ST22R02","270539","10001 1# Box Rockite Fast Setting Cement",7],["ST22R02","9209719","10006 5# Box Rockite Fast Setting Cement",2],["ST22R02","6366652","10466 Patch Cement Concrete",3],["ST22R02","CB01273","14086 DAP Hydraulic & Anchoring Cement, 5 lb",1],["ST22R02","D18810","18810 Dap White Poly Adhesive Sealant 10.1 oz.",1],["ST22R02","D18814","18814 Dap Gry Poly Concrete Sealant 10.1 oz.",1,"ST22R02, SR11"],["ST22R02","D27065","27065 Voc Blk Asphalt Sealant",1],["ST22R02","AP-13155","Allpro Expansion Joint & Vertical Repair Gray",6],["ST22R02","AP-13150","Allpro Textured Mortar & Stucco Repair Gray 1",1],["ST22R02","D07642","DAP AMP Concrete/Mortar Self-Leveling Sealant Caulk, Gray 9 oz",7],["ST22R02","D18021","Dap Latex Concrete Sealant W/ Silicone",3],["ST22R02","R214382Q","Epoxy Shield Heavy-duty Degreaser Quart",2],["ST22R02","990201","Gal Concrete Bonding Adhesive quikrete 9902-01",2],["ST22R02","GE5020","Ge Silicone Ii Sp Concrete Gray 10.1",5],["ST22R02","ZQ3127321","Homax Concrete Cure Seal, 1 Gallon",1],["ST22R02","7079808676","Premium Elastomeric Filler and Sealant, Gray, 2 to 4 days Curing, 40 to 100 deg F, 10.1 fl-oz Cartridge",1],["ST22R02","861014","Qt Concrete Acrylic Fortifier quikrete 8610-14",1],["ST22R02","990214","Qt Concrete Bonding Adhesive quikrete 990214",1],["ST22R02","864000","Quikrete Concrete Crack Seal, 1 qt",1],["ST22R02","131704","Quikrete Terra Cotta Cement Colorant, 10 oz",1],["ST22R02","3448438","Sika 10OZ. Self Leveling Caulk Gray",2],["ST22R02","107655","Sikacryl Crack Fix, Amber, 10 oz. Cartridge",13],["ST22R02","6914451","Sw2 Swab Cleaner Powder 1.5lb",3],["ST22R02","862017","Tube Concrete Crack poly sealant 8620-17 quikrete",1],["ST22R02","862030","Tube Fast Set Anchoring Epoxy 8.6oz 8620-30 quikrete",2],["ST22R02","865069","Tube Fast Set Concrete Crack repair 8.6oz 8650-69 quikrete",2],["ST22R02","866011","Tube Non Sag polyurethane sealant 8660-11 quikrete",3],["ST22R02","FLB100G","Tuffcrete Clear Bonding Primer/Sealer",12],["ST22R03","0554089","00917 Drylok Fast Plug Hydraulic Cement, 4 lb",1],["ST22R03","124511","10# pail Anchoring Cement Cement quikrete 1245-11",2],["ST22R03","124520","1245-20 20# pail Anchoring Cement quikrete",1],["ST22R03","5496591","25513 PRIMER BONDING WW WHT GA PRIMER BONDING WET WALL WHT GA",2,"ST22R03, ST3R05"],["ST22R03","WAM5G","5 Gal. Thermo Lube Winter Add Mix Anti Hydro Quikrete",2,"ST22R03, NRR"],["ST22R03","6017669","8620-09 Quikrete Mortar Repair, 10 oz tube",2],["ST22R03","7502586","8620-13 Concrete Repair 5.5oz Quikrete",1],["ST22R03","130913","AP Masonry Cleaner, 1 Gallon",3,"ST22R03, ST3R04"],["ST22R03","0435339","Drylok Extreme Concrete & Masonry Waterproofer, 1 Gallon",2,"ST22R03, ST3R05, SR13"],["ST22R03","R238475","Epoxy Shield Concrete Etch 1 Lb.",2],["ST22R03","865035","Qt Concrete Patching Compound quikrete 8650-35",1],["ST22R03","124115","Quikrete 3# Zip Patch concrete Repair 1241-15",4],["ST22R03","862010","Quikrete Acrylic Latex Concrete Repair, 10 oz tube",1],["ST22R03","861001","Quikrete Concrete Acrylic Fortifier, 1 Gallon",4],["ST22R03","16210","Sashco Slab Gray Concrete Repair Sealant, 10.5 oz",3,"ST22R03, ENDCAP11-12F"],["ST22R03","862031","Tube High Strength Anchoring Epoxy 8.6oz 8620-31 quikrete",2],["ST22R04","0425157","22113 Drylok Natural Look Masonry Sealer, 1 Gallon",2,"ST22R04, ST3R03"],["ST22R04","266086","36x24x8 Plastic Tub Model St3608",1],["ST22R04","8GCLEAT","8\" Galvanized Dock Cleat",6,"ST22R04, SR06"],["ST22R04","AT2606","All Purpose Mixing Pan",1],["ST22R04","CL0300099-01","INSL-X Concrete Etch",4,"ST22R04, ST3R05"],["ST22R04","WPS1000099-01","Insl-x Waterproofer -clear",2,"ST22R04, ST3R03"],["ST22R04","1048412","Multinautic 2-3/4\"x5\"x1/8\" Galvanized Inside Joist Corner Bracket",2],["ST22R04","4715488","Multinautic 6\"x6\" Galvanized Base Plate",2],["ST22R04","TD-20002-W","Tommy Docks 18\" White Straight Bumper",4],["ST22R04","ZQ03591X-005","Us Msry Elast Flat -base 1",1,"ST22R04, ST3R03"],["ST22R05","ZQ12GCLEAT","12\" Galvanized Dock Cleat",6],["ST22R05","YSB13","5100 Yellow Slush Boot Size 13",0],["ST22R05","YSB14","5100 Yellow Slush Boot Size 14",0],["ST22R05","4715553","Multinautic 10\"x10\" White PVC Corner Bumper",2],["ST22R05","4715694","Multinautic 1300 lb Winch",1],["ST22R05","4715579","Multinautic 17\" White PVC Pile Bumper",2],["ST22R05","4715702","Multinautic 2\"x20' Winch Strap",2],["ST22R05","8223174","Multinautic 2\"x5\"x1/8\" Galvanized Back Plate",2],["ST22R05","3050127","Multinautic 3/8\"x2-1/2\" Galvanized Bolts w/ Lock Washers & Nuts, 8-pk",1],["ST22R05","4715678","Multinautic 4\" Boat Ramp Wheel Kit, 1200 lbs",1],["ST22R05","ZQ4715934","Multinautic 4' x 8' Aluminum Dock Frame",2],["ST22R05","4715652","Multinautic 4-Step Anodized Aluminum Dock Ladder",1],["ST22R05","4715629","Multinautic 6\" Black Flip-up Dock Cleat",2],["ST22R05","4715603","Multinautic 6\" Flip-Up White Aluminum Dock Cleat",2],["ST22R05","4715645","Multinautic 6\" Stainless Steel Mooring Cleat",2],["ST22R05","4715819","Multinautic 8\" Aluminum Dock Cleat",2,"ST22R05, SR06"],["ST22R05","4715660","Multinautic 8\" Keel Roller",2],["ST22R05","4715827","Multinautic Aluminum Flip-Up Kit for Dock Ladders",2],["ST22R05","4715744","Multinautic Black Nylon Pre-Spliced Dock Line",2],["ST22R05","4715637","Multinautic Stainless Steel Ring & Lag Screw",2],["ST22R05","4715835","Multinautic Stainless Steel T-Bolts/Nuts, 2-pk",2],["ST22R05","ZQ4715942","Multinautic White 3-Step Steel Dock Ladder",1],["ST22R05","4715587","Multinautic White PVC Safety Pile Caps, 2-pk",2],["ST22R05","TD-10012","Tommy Docks 8\" Heavy Duty Footpad",4,"ST22R05, SR06"],["ST22R06","4MC1025","4 Mil clear 10 x 25 Poly",6,"ST22R06, ST2L02"],["ST22R06","YSB10","5100 Yellow Slush Boot Size 10",0],["ST22R06","YSB11","5100 Yellow Slush Boot Size 11",0],["ST22R06","YSB12","5100 Yellow Slush Boot Size 12",1],["ST22R06","CLC10410","CLC .10MM PVC Yellow Poncho",4],["ST22R06","CLC1052X","CLC .35MM PVC Treanchcoat XX Large",2],["ST22R06","CLC105L","CLC .35MM PVC Trench Coat Large",1],["ST22R06","CLC105X","CLC .35MM PVC Trenchcoat X Large",2],["ST22R06","CLC101X","CLC 3pc Yellow Rainsuit .35MM X-Large",1],["ST22R06","CLC1032X","CLC Black Nylon 3pc Rainsuit 2XL",1],["ST22R06","CLC103L","CLC Black Nylon 3pc Rainsuit Large",1],["ST22R06","CLC103X","CLC Black Nylon 3pc Rainsuit X-Large",0],["ST22R06","CLC1022X","CLC Poly 3pc Yellow Rainsuit 2XL",1],["ST22R06","CLC102L","CLC Poly 3pc Yellow Rainsuit Large",0],["ST22R06","CLC102XL","CLC Poly 3pc Yellow Rainsuit X-Large",1],["ST22R07","3MB1025","3 Mil. Black 10x25 Poly",1],["ST22R07","4MC8100","4 Mil Poly Clear 8' 'x 100'",1,"ST22R07, ST22R08"],["ST22R07","8410326","5100 Yellow Slush Boot Size 9",1],["ST22R07","6MC1025","6 mil 10'x25' Clear Poly",1,"ST22R07, ST2L02"],["ST22R07","ST-21","St-21 Shrink Wrap 2\"x650' Flat Twine",3],["ST22R07","ST-72","St72 Shrink Wrap 20\" X 1000'",2],["ST22R08","4MC10100","4 Mil Poly Clear 10' X 100'",1,"ST22R08, ST22R09"],["ST22R08","6289102","4 Mil Poly Clear 12' X 100'",1],["ST22R08","4MC20100","4 Mil Poly Clear 20' X 100'",1,"ST22R08, E-7"],["ST22R08","6846828","6 Mil Clear Poly 24x100",3],["ST22R08","6MB8100","6 Mil Poly Black 8' X 100'",1],["ST22R09","6289656","4 Mil Poly Clear 16' X 100'",1,"ST22R09, E-7"],["ST22R09","6194948","4 Mil Poly Clear 24' X 100'",1],["ST22R09","6MC16100","6 Mil Poly Clear 16' X 100'",1,"ST22R09, E-7"],["ST22R09","154116","6 Mil Poly Clear 8' X 100'",3,"ST22R09, E-7"]];
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function builtin(){ return BUILTIN.map(b=>({aisle:b[0],sku:b[1],desc:b[2],par:b[3],loc:b[4]||''})); }
+  function locParts(a){ const m=/^ST(\d+)([LR])(\d+)$/.exec(a||''); return m?{n:m[1],s:m[2],side:m[2]==='L'?'Left':'Right',sec:m[3]}:null; }
+
+  let S = load() || {items:builtin(), counts:{}, date:null};
+  if(!S.filter) S.filter='all';
+  let view='list', cur=-1, vis=[], pending=null, TABS=[];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Could not save on this device'); } }
+  function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+  function today(){ return new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); }
+  function stamp(){ const d=new Date(),p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+
+  // ---------- status ----------
+  function status(i){
+    const c=S.counts[i];
+    if(c===undefined||c===null||c==='') return {k:'todo',diff:null};
+    const d=c-S.items[i].par;
+    return {k:d<0?'short':(d>0?'over':'ok'),diff:d};
+  }
+  const counted = i => status(i).k!=='todo';
+  function resultText(st){ return st.k==='todo'?'Enter how many are on the shelf':st.k==='short'?'Need '+(-st.diff)+' more':st.k==='over'?st.diff+' extra':'Full ✓'; }
+  function pillText(st){ return st.k==='todo'?'Count':st.k==='short'?'Need '+(-st.diff):st.k==='over'?'+'+st.diff:'Full'; }
+
+  // ---------- grouping ----------
+  function tabKey(it){ const p=locParts(it.aisle); return p?p.n:(it.aisle||''); }
+  function buildTabs(){
+    const map=new Map();
+    S.items.forEach((it,i)=>{ const k=tabKey(it); if(!map.has(k)) map.set(k,[]); map.get(k).push(i); });
+    TABS=[...map].map(([key,idx])=>({key,idx}));
+    if(!TABS.some(t=>t.key===S.tab)) S.tab = TABS.length?TABS[0].key:'';
+  }
+  function secLabel(a){ const p=locParts(a); return p?{s:p.s,t:p.side+' · Section '+p.sec,c:a}:{s:'',t:a?'Aisle '+a:'Items',c:''}; }
+  function fullLabel(a){ const p=locParts(a); return p?'Aisle '+p.n+' · '+p.side+' · Section '+p.sec:(a?'Aisle '+a:''); }
+
+  // ---------- render ----------
+  function setHH(){ document.documentElement.style.setProperty('--hh', $('top').offsetHeight+'px'); }
+  function renderTop(){
+    const n=S.items.length, c=S.items.reduce((a,_,i)=>a+(counted(i)?1:0),0);
+    const isList=view==='list';
+    $('title').textContent = {list:'Aisle Check',report:'Results',setup:'Load items'}[view];
+    $('sub').textContent = isList ? (today()+' · '+c+' of '+n+' counted') : (view==='report'?(S.date||today()):'');
+    $('overall').style.width=(n?c/n*100:0)+'%';
+    $('btnResults').classList.toggle('hidden',!isList);
+    $('btnMenu').classList.toggle('hidden',!isList);
+    $('btnBack').classList.toggle('hidden',isList || !n);
+    $('tabs').classList.toggle('hidden',!isList || TABS.length<2 && !(TABS[0]&&TABS[0].key));
+    $('overallWrap').classList.toggle('hidden',!isList);
+    $('tabs').innerHTML = TABS.map(t=>{
+      const d=t.idx.filter(counted).length, done=d===t.idx.length;
+      return '<button class="tab'+(t.key===S.tab?' on':'')+(done?' done':'')+'" data-k="'+esc(t.key)+'"><span class="num">'+esc(t.key||'All')+'</span><span><span class="lbl">'+(t.key?'Aisle':'Items')+'</span><span class="cnt">'+(done?'✓ ':'')+d+' / '+t.idx.length+'</span></span></button>';
+    }).join('');
+    setHH();
+  }
+  function renderList(){
+    const tab=TABS.find(t=>t.key===S.tab); if(!tab){ $('list').innerHTML=''; return; }
+    const all=tab.idx, todo=all.filter(i=>!counted(i)), short=all.filter(i=>status(i).k==='short');
+    const f=S.filter, show = f==='todo'?todo : f==='short'?short : all;
+    $('filters').innerHTML=[['all','All',all.length],['todo','To count',todo.length],['short','Need more',short.length]]
+      .map(x=>'<button class="chip'+(f===x[0]?' on':'')+'" data-f="'+x[0]+'">'+x[1]+'<b>'+x[2]+'</b></button>').join('');
+    vis=show;
+    if(!show.length){
+      $('list').innerHTML='<div class="empty">'+(f==='todo'?'<b>Aisle done 🎉</b>Every item here has been counted.':f==='short'?'<b>Nothing short</b>No counted item needs restocking yet.':'<b>No items</b>')+'</div>';
+      return;
+    }
+    const secTotals={}; all.forEach(i=>{ const a=S.items[i].aisle; const o=secTotals[a]||(secTotals[a]={n:0,d:0}); o.n++; if(counted(i)) o.d++; });
+    let html='', lastA=null;
+    show.forEach(i=>{
+      const it=S.items[i], st=status(i);
+      if(it.aisle!==lastA){
+        if(lastA!==null) html+='</div>';
+        const L=secLabel(it.aisle), o=secTotals[it.aisle];
+        html+='<div class="sec'+(o.d===o.n?' done':'')+'"><div class="sec-h"><span class="side '+L.s+'">'+(L.s||'#')+'</span><span class="sec-t"><b>'+esc(L.t)+'</b>'+(L.c?'<span>'+esc(L.c)+'</span>':'')+'</span><span class="sec-c">'+(o.d===o.n?'✓ ':'')+o.d+' / '+o.n+'</span></div>';
+        lastA=it.aisle;
+      }
+      html+='<button class="item'+(st.k!=='todo'?' c':'')+'" data-i="'+i+'"><span class="chk">'+CHECK+'</span><span class="i-main"><span class="i-desc">'+esc(it.desc)+'</span><span class="i-sub"><code>'+esc(it.sku)+'</code> · should have '+it.par+(st.k!=='todo'?' · counted '+S.counts[i]:'')+'</span></span><span class="pill '+st.k+'">'+pillText(st)+'</span></button>';
+    });
+    $('list').innerHTML=html+'</div>';
+  }
+  function show(v){
+    view=v;
+    $('vList').classList.toggle('hidden',v!=='list');
+    $('vReport').classList.toggle('hidden',v!=='report');
+    $('vSetup').classList.toggle('hidden',v!=='setup');
+    buildTabs(); renderTop();
+    if(v==='list') renderList();
+    if(v==='report') renderReport();
+  }
+  $('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; S.tab=b.dataset.k; save(); renderTop(); renderList(); window.scrollTo(0,0); });
+  $('filters').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; S.filter=b.dataset.f; save(); renderList(); });
+  $('list').addEventListener('click',e=>{ const b=e.target.closest('.item'); if(b) openSheet(+b.dataset.i); });
+  $('btnResults').onclick=()=>{ show('report'); window.scrollTo(0,0); };
+  $('btnBack').onclick=()=>{ show('list'); };
+  window.addEventListener('resize',setHH);
+
+  // ---------- count sheet ----------
+  function openSheet(i){
+    cur=i; const it=S.items[i], L=secLabel(it.aisle);
+    $('sLoc').innerHTML = '<span class="side '+L.s+'">'+(L.s||'#')+'</span>'+esc(fullLabel(it.aisle)||'Item');
+    $('sDesc').textContent=it.desc; $('sSku').textContent='SKU '+it.sku;
+    $('sBins').textContent = it.aisle ? 'Bin '+(it.loc||it.aisle) : '';
+    $('sPar').textContent=it.par;
+    const v=S.counts[i]; $('sInput').value=(v==null)?'':v;
+    const p=vis.indexOf(i); $('sNext').classList.toggle('hidden', p<0 || p>=vis.length-1);
+    paintResult();
+    $('scrim').classList.remove('hidden'); document.body.style.overflow='hidden';
+    $('sInput').focus(); $('sInput').select();
+  }
+  function paintResult(){ const st=status(cur), r=$('sResult'); r.className='result '+st.k; r.textContent=resultText(st); }
+  function setCount(raw){
+    const s=String(raw).trim();
+    if(s==='') delete S.counts[cur];
+    else{ const v=Math.max(0,Math.floor(Number(s))); if(isNaN(v)) return; S.counts[cur]=v; }
+    if(!S.date) S.date=new Date().toLocaleDateString();
+    save(); paintResult();
+  }
+  function closeSheet(){
+    $('scrim').classList.add('hidden'); document.body.style.overflow=''; $('sInput').blur();
+    const y=window.scrollY; renderTop(); renderList(); window.scrollTo(0,y); cur=-1;
+  }
+  function nextItem(){
+    const p=vis.indexOf(cur);
+    if(p>=0 && p<vis.length-1){
+      const n=vis[p+1]; openSheet(n);
+      const row=document.querySelector('.item[data-i="'+n+'"]'); if(row) row.scrollIntoView({block:'center'});
+    } else closeSheet();
+  }
+  $('sInput').addEventListener('input',e=>setCount(e.target.value));
+  $('sInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); closeSheet(); }});
+  $('sPlus').onclick=()=>{ const v=S.counts[cur]; setCount((v==null?0:v)+1); $('sInput').value=S.counts[cur]; };
+  $('sMinus').onclick=()=>{ const v=S.counts[cur]; setCount(v==null||v<=0?0:v-1); $('sInput').value=S.counts[cur]; };
+  $('sDone').onclick=closeSheet; $('sClose').onclick=closeSheet; $('sNext').onclick=nextItem;
+  $('sClear').onclick=()=>{ setCount(''); $('sInput').value=''; $('sInput').focus(); };
+  $('scrim').addEventListener('click',e=>{ if(e.target===$('scrim')) closeSheet(); });
+
+  // ---------- report ----------
+  function shortItems(){ return S.items.map((it,i)=>({it,i,st:status(i)})).filter(x=>x.st.k==='short'); }
+  function renderReport(){
+    let s=0,o=0,ok=0,t=0;
+    S.items.forEach((_,i)=>{ const k=status(i).k; if(k==='short')s++; else if(k==='over')o++; else if(k==='ok')ok++; else t++; });
+    $('rShort').textContent=s; $('rOk').textContent=ok; $('rOver').textContent=o;
+    $('rUncounted').textContent = t ? (t+' item(s) not counted yet. They are not on the restock list.') : 'All '+S.items.length+' items counted.';
+    const rows=shortItems();
+    if(!rows.length){ $('rTableWrap').innerHTML='<p class="small">Nothing to restock. Every counted item is at or above its quantity.</p>'; return; }
+    let h='<table class="rep"><tr><th>SKU</th><th>Description</th><th class="n">Need</th></tr>', last=null;
+    rows.forEach(r=>{
+      if(r.it.aisle!==last && r.it.aisle){ h+='<tr class="grp"><td colspan="3">'+esc(fullLabel(r.it.aisle))+'</td></tr>'; last=r.it.aisle; }
+      h+='<tr><td><code>'+esc(r.it.sku)+'</code></td><td>'+esc(r.it.desc)+'</td><td class="n"><b>'+(-r.st.diff)+'</b></td></tr>';
+    });
+    $('rTableWrap').innerHTML=h+'</table>';
+  }
+  function csvCell(v){ v=String(v??''); return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+  function download(name,text){
+    const blob=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  }
+  $('rExport').onclick=()=>{
+    const rows=shortItems(), hasA=S.items.some(x=>x.aisle);
+    const lines=[(hasA?['Bin']:[]).concat(['SKU','Description','Shelf Qty','Counted','Need']).join(',')];
+    rows.forEach(r=>lines.push(((hasA?[r.it.aisle]:[]).concat([r.it.sku,r.it.desc,r.it.par,S.counts[r.i],-r.st.diff])).map(csvCell).join(',')));
+    download('restock-'+stamp()+'.csv',lines.join('\r\n')); toast('Exported '+rows.length+' item(s)');
+  };
+  function reportText(){
+    const rows=shortItems(); let t='Restock list – '+(S.date||new Date().toLocaleDateString())+'\n';
+    if(!rows.length) return t+'Nothing to restock.';
+    let last=null;
+    rows.forEach(r=>{ if(r.it.aisle && r.it.aisle!==last){ t+='\n'+fullLabel(r.it.aisle)+'\n'; last=r.it.aisle; } t+=r.it.sku+'  '+r.it.desc+'  – need '+(-r.st.diff)+'\n'; });
+    return t+'\nTotal items: '+rows.length;
+  }
+  $('rShare').onclick=async()=>{
+    const text=reportText();
+    if(navigator.share){ try{ await navigator.share({title:'Restock list',text}); return; }catch(e){ if(e.name==='AbortError') return; } }
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    toast('Copied to clipboard');
+  };
+  $('rPrint').onclick=()=>window.print();
+
+  // ---------- menu ----------
+  const menu = on => { $('menuScrim').classList.toggle('hidden',!on); };
+  $('btnMenu').onclick=()=>menu(true); $('mClose').onclick=()=>menu(false);
+  $('menuScrim').addEventListener('click',e=>{ if(e.target===$('menuScrim')) menu(false); });
+  const anyCount = () => S.items.some((_,i)=>counted(i));
+  $('mNewDay').onclick=()=>{
+    if(anyCount() && !confirm('Clear all counts and start fresh? Your item list stays saved.')) return;
+    S.counts={}; S.date=null; S.filter='all'; save(); menu(false); show('list'); toast('Ready for a new day');
+  };
+  $('mBackup').onclick=()=>{
+    download('aisle-items-backup.csv',['Bin,SKU,Description,Shelf Qty'].concat(S.items.map(it=>[it.aisle,it.sku,it.desc,it.par].map(csvCell).join(','))).join('\r\n'));
+  };
+  $('mReplace').onclick=()=>{ menu(false); show('setup'); window.scrollTo(0,0); };
+  $('mBuiltin').onclick=()=>{
+    if(!confirm('Restore the built-in aisle 20–22 list? This clears all counts.')) return;
+    S={items:builtin(),counts:{},date:null,filter:'all'}; save(); menu(false); show('list'); toast('Built-in list restored');
+  };
+
+  // ---------- import ----------
+  function parseDelimited(text){
+    text=text.replace(/^﻿/,'');
+    const first=text.split(/\r?\n/).find(l=>l.trim())||'';
+    const delim=first.includes('\t')?'\t':(first.split(';').length>first.split(',').length?';':',');
+    const rows=[]; let row=[],f='',q=false;
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(q){ if(ch==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=ch; }
+      else if(ch==='"'&&f==='') q=true;
+      else if(ch===delim){ row.push(f); f=''; }
+      else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&text[i+1]==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; }
+      else f+=ch;
+    }
+    if(f!==''||row.length){ row.push(f); rows.push(row); }
+    return rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(c=>c!==''));
+  }
+  function toItems(rows){
+    if(!rows.length) return {items:[],bad:[]};
+    const isNum=v=>v!==''&&!isNaN(Number(v.replace(/,/g,'')));
+    const h=rows[0].map(x=>x.toLowerCase()), find=re=>h.findIndex(x=>re.test(x));
+    const iS=find(/sku|item\s*#|item\s*no|item\s*num|upc|^item$|code/), iD=find(/desc|name/),
+          iQ=find(/qty|quantity|par|shelf|max|min|amount|keep/), iA=find(/bin|aisle|isle|section|bay|loc/);
+    let map,start=0;
+    if(iS>=0&&iD>=0&&iQ>=0){ map={a:iA,s:iS,d:iD,q:iQ}; start=1; }
+    else{ const w=Math.max(...rows.map(r=>r.length)); map=w>=4?{a:0,s:1,d:2,q:3}:{a:-1,s:0,d:1,q:2}; if(!isNum(rows[0][map.q]||'')) start=1; }
+    const items=[],bad=[];
+    for(let r=start;r<rows.length;r++){
+      const row=rows[r], sku=row[map.s]||'', desc=row[map.d]||'', q=(row[map.q]||'').replace(/,/g,'');
+      if(!sku&&!desc) continue;
+      if(!isNum(q)){ bad.push(r+1); continue; }
+      items.push({aisle:map.a>=0?(row[map.a]||''):'',sku,desc,par:Math.max(0,Math.round(Number(q))),loc:''});
+    }
+    return {items,bad};
+  }
+  function previewImport(text){
+    const {items,bad}=toItems(parseDelimited(text));
+    if(!items.length){ alert('Could not find any items. Each row needs SKU, Description and Shelf Qty.'); return; }
+    pending=items;
+    $('importMsg').textContent=items.length+' items found.'+(bad.length?' Skipped row(s) '+bad.slice(0,10).join(', ')+(bad.length>10?'…':'')+' because the quantity is not a number.':'');
+    $('importTable').innerHTML='<tr><th>Bin</th><th>SKU</th><th>Description</th><th class="n">Qty</th></tr>'+items.map(it=>'<tr><td>'+esc(it.aisle)+'</td><td>'+esc(it.sku)+'</td><td>'+esc(it.desc)+'</td><td class="n">'+it.par+'</td></tr>').join('');
+    $('importPreview').classList.remove('hidden'); $('importPreview').scrollIntoView({behavior:'smooth'});
+  }
+  $('btnPickFile').onclick=()=>$('fileIn').click();
+  $('fileIn').onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    if(/\.xlsx?$/i.test(f.name)){ alert('Please save the spreadsheet as CSV first, or copy the rows and paste them.'); e.target.value=''; return; }
+    const r=new FileReader(); r.onload=()=>previewImport(r.result); r.readAsText(f); e.target.value='';
+  };
+  $('btnUsePaste').onclick=()=>{ const t=$('pasteIn').value; if(!t.trim()){ toast('Paste your rows first'); return; } previewImport(t); };
+  $('btnConfirmImport').onclick=()=>{
+    if(!pending) return;
+    S={items:pending,counts:{},date:null,filter:'all'}; pending=null; save();
+    $('importPreview').classList.add('hidden'); $('pasteIn').value=''; show('list'); toast('List saved');
+  };
+
+  show(S.items.length?'list':'setup');
+  if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+  if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(function(){}); }
+})();
+</script>
+</body>
+</html>
