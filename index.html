@@ -51,6 +51,17 @@
   .tab.done .cnt{color:#7be0a4;font-weight:700;opacity:1}
   .tab.on.done .cnt{color:var(--ok)}
 
+  /* ---------- search ---------- */
+  .search{position:relative;margin:14px 16px 0}
+  .search svg{position:absolute;left:14px;top:50%;width:19px;height:19px;margin-top:-9.5px;color:var(--muted);pointer-events:none}
+  .search input{width:100%;height:48px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 44px 0 42px;font-size:16px;color:var(--ink);
+    box-shadow:var(--shadow);-webkit-appearance:none;appearance:none}
+  .search input::-webkit-search-cancel-button{display:none}
+  .search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,138,31,.18)}
+  .search button{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;border-radius:50%;background:#eef2f6;color:var(--muted);font-size:14px}
+  .tabs.dim .tab.on{background:rgba(255,255,255,.09);color:#fff;box-shadow:none}
+  .tabs.dim .tab.on.done .cnt{color:#7be0a4}
+  .filters{padding-top:10px!important}
   /* ---------- filters ---------- */
   .filters{display:flex;gap:8px;padding:14px 16px 4px}
   .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-size:14px;font-weight:600;color:var(--muted)}
@@ -175,6 +186,11 @@
   </script>
   <!-- LIST -->
   <section id="vList">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search all aisles: name, SKU or bin" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button id="qClear" class="hidden" aria-label="Clear search">✕</button>
+    </div>
     <div class="filters" id="filters"></div>
     <div id="list"></div>
   </section>
@@ -265,7 +281,7 @@ ST20L02,100235,Toilet Paper 12pk,10</pre>
 
   let S = load() || {items:builtin(), counts:{}, date:null};
   if(!S.filter) S.filter='all';
-  let view='list', cur=-1, vis=[], pending=null, TABS=[];
+  let view='list', cur=-1, vis=[], pending=null, TABS=[], q='';
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -318,23 +334,26 @@ ST20L02,100235,Toilet Paper 12pk,10</pre>
   }
   function renderList(){
     const tab=TABS.find(t=>t.key===S.tab); if(!tab){ $('list').innerHTML=''; return; }
-    const all=tab.idx, todo=all.filter(i=>!counted(i)), short=all.filter(i=>status(i).k==='short');
+    const words=q.toLowerCase().split(/\s+/).filter(Boolean);
+    const all = words.length ? S.items.map((_,i)=>i).filter(i=>{ const it=S.items[i], h=(it.desc+' '+it.sku+' '+it.aisle+' '+(it.loc||'')).toLowerCase(); return words.every(w=>h.indexOf(w)>=0); }) : tab.idx;
+    $('tabs').classList.toggle('dim',words.length>0); $('qClear').classList.toggle('hidden',!q);
+    const todo=all.filter(i=>!counted(i)), short=all.filter(i=>status(i).k==='short');
     const f=S.filter, show = f==='todo'?todo : f==='short'?short : all;
     $('filters').innerHTML=[['all','All',all.length],['todo','To count',todo.length],['short','Need more',short.length]]
       .map(x=>'<button class="chip'+(f===x[0]?' on':'')+'" data-f="'+x[0]+'">'+x[1]+'<b>'+x[2]+'</b></button>').join('');
     vis=show;
     if(!show.length){
-      $('list').innerHTML='<div class="empty">'+(f==='todo'?'<b>Aisle done 🎉</b>Every item here has been counted.':f==='short'?'<b>Nothing short</b>No counted item needs restocking yet.':'<b>No items</b>')+'</div>';
+      $('list').innerHTML='<div class="empty">'+(words.length&&!all.length?'<b>No matches</b>Nothing in aisles '+esc(TABS.map(t=>t.key).join(', '))+' matches "'+esc(q.trim())+'".':f==='todo'?'<b>Aisle done 🎉</b>Every item here has been counted.':f==='short'?'<b>Nothing short</b>No counted item needs restocking yet.':'<b>No items</b>')+'</div>';
       return;
     }
-    const secTotals={}; all.forEach(i=>{ const a=S.items[i].aisle; const o=secTotals[a]||(secTotals[a]={n:0,d:0}); o.n++; if(counted(i)) o.d++; });
+    const secTotals={}; S.items.forEach((x,i)=>{ const a=x.aisle; const o=secTotals[a]||(secTotals[a]={n:0,d:0}); o.n++; if(counted(i)) o.d++; });
     let html='', lastA=null;
     show.forEach(i=>{
       const it=S.items[i], st=status(i);
       if(it.aisle!==lastA){
         if(lastA!==null) html+='</div>';
         const L=secLabel(it.aisle), o=secTotals[it.aisle];
-        html+='<div class="sec'+(o.d===o.n?' done':'')+'"><div class="sec-h"><span class="side '+L.s+'">'+(L.s||'#')+'</span><span class="sec-t"><b>'+esc(L.t)+'</b>'+(L.c?'<span>'+esc(L.c)+'</span>':'')+'</span><span class="sec-c">'+(o.d===o.n?'✓ ':'')+o.d+' / '+o.n+'</span></div>';
+        html+='<div class="sec'+(o.d===o.n?' done':'')+'"><div class="sec-h"><span class="side '+L.s+'">'+(L.s||'#')+'</span><span class="sec-t"><b>'+esc(words.length?(fullLabel(it.aisle)||L.t):L.t)+'</b>'+(L.c?'<span>'+esc(L.c)+'</span>':'')+'</span><span class="sec-c">'+(o.d===o.n?'✓ ':'')+o.d+' / '+o.n+'</span></div>';
         lastA=it.aisle;
       }
       html+='<button class="item'+(st.k!=='todo'?' c':'')+'" data-i="'+i+'"><span class="chk">'+CHECK+'</span><span class="i-main"><span class="i-desc">'+esc(it.desc)+'</span><span class="i-sub"><code>'+esc(it.sku)+'</code> · should have '+it.par+(st.k!=='todo'?' · counted '+S.counts[i]:'')+'</span></span><span class="pill '+st.k+'">'+pillText(st)+'</span></button>';
@@ -350,9 +369,12 @@ ST20L02,100235,Toilet Paper 12pk,10</pre>
     if(v==='list') renderList();
     if(v==='report') renderReport();
   }
-  $('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; S.tab=b.dataset.k; save(); renderTop(); renderList(); window.scrollTo(0,0); });
+  $('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; S.tab=b.dataset.k; q=''; $('q').value=''; save(); renderTop(); renderList(); window.scrollTo(0,0); });
   $('filters').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; S.filter=b.dataset.f; save(); renderList(); });
   $('list').addEventListener('click',e=>{ const b=e.target.closest('.item'); if(b) openSheet(+b.dataset.i); });
+  $('q').addEventListener('input',e=>{ q=e.target.value; renderList(); });
+  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') e.target.blur(); });
+  $('qClear').onclick=()=>{ q=''; $('q').value=''; renderList(); $('q').focus(); };
   $('btnResults').onclick=()=>{ show('report'); window.scrollTo(0,0); };
   $('btnBack').onclick=()=>{ show('list'); };
   window.addEventListener('resize',setHH);
