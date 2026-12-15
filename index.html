@@ -205,9 +205,9 @@
       </div>
       <p class="small" id="rUncounted" style="margin:12px 0 0"></p>
     </div>
-    <div class="card"><h2>Items to restock</h2><div id="rTableWrap"></div></div>
+    <div class="card"><h2>Count results</h2><div id="rTableWrap"></div></div>
     <div class="noprint">
-      <button class="btn accent" id="rExport">Export restock list (CSV)</button>
+      <button class="btn accent" id="rExport">Export count results (CSV)</button>
       <button class="btn soft stack" id="rShare">Share / copy as text</button>
       <button class="btn soft stack" id="rPrint">Print</button>
     </div>
@@ -420,18 +420,19 @@ ST20L02,100235,Toilet Paper 12pk,10</pre>
   $('scrim').addEventListener('click',e=>{ if(e.target===$('scrim')) closeSheet(); });
 
   // ---------- report ----------
-  function shortItems(){ return S.items.map((it,i)=>({it,i,st:status(i)})).filter(x=>x.st.k==='short'); }
+  function countedItems(){ return S.items.map((it,i)=>({it,i,st:status(i)})).filter(x=>x.st.k!=='todo'); }
+  function resShort(st){ return st.k==='short'?'Need '+(-st.diff):st.k==='over'?st.diff+' extra':'Full'; }
   function renderReport(){
     let s=0,o=0,ok=0,t=0;
     S.items.forEach((_,i)=>{ const k=status(i).k; if(k==='short')s++; else if(k==='over')o++; else if(k==='ok')ok++; else t++; });
     $('rShort').textContent=s; $('rOk').textContent=ok; $('rOver').textContent=o;
-    $('rUncounted').textContent = t ? (t+' item(s) not counted yet. They are not on the restock list.') : 'All '+S.items.length+' items counted.';
-    const rows=shortItems();
-    if(!rows.length){ $('rTableWrap').innerHTML='<p class="small">Nothing to restock. Every counted item is at or above its quantity.</p>'; return; }
-    let h='<table class="rep"><tr><th>SKU</th><th>Description</th><th class="n">Need</th></tr>', last=null;
+    $('rUncounted').textContent = t ? (t+' item(s) not counted yet. They are not in the results.') : 'All '+S.items.length+' items counted.';
+    const rows=countedItems();
+    if(!rows.length){ $('rTableWrap').innerHTML='<p class="small">Nothing counted yet.</p>'; return; }
+    let h='<table class="rep"><tr><th>Item</th><th class="n">Have / Min</th><th class="n">Result</th></tr>', last=null;
     rows.forEach(r=>{
       if(r.it.aisle!==last && r.it.aisle){ h+='<tr class="grp"><td colspan="3">'+esc(fullLabel(r.it.aisle))+'</td></tr>'; last=r.it.aisle; }
-      h+='<tr><td><code>'+esc(r.it.sku)+'</code></td><td>'+esc(r.it.desc)+'</td><td class="n"><b>'+(-r.st.diff)+'</b></td></tr>';
+      h+='<tr><td>'+esc(r.it.desc)+'<br><code>'+esc(r.it.sku)+'</code></td><td class="n">'+S.counts[r.i]+' / '+r.it.par+'</td><td class="n"><span class="pill '+r.st.k+'">'+resShort(r.st)+'</span></td></tr>';
     });
     $('rTableWrap').innerHTML=h+'</table>';
   }
@@ -442,21 +443,21 @@ ST20L02,100235,Toilet Paper 12pk,10</pre>
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
   }
   $('rExport').onclick=()=>{
-    const rows=shortItems(), hasA=S.items.some(x=>x.aisle);
-    const lines=[(hasA?['Bin']:[]).concat(['SKU','Description','Shelf Qty','Counted','Need']).join(',')];
-    rows.forEach(r=>lines.push(((hasA?[r.it.aisle]:[]).concat([r.it.sku,r.it.desc,r.it.par,S.counts[r.i],-r.st.diff])).map(csvCell).join(',')));
-    download('restock-'+stamp()+'.csv',lines.join('\r\n')); toast('Exported '+rows.length+' item(s)');
+    const rows=countedItems(), hasA=S.items.some(x=>x.aisle);
+    const lines=[(hasA?['Bin']:[]).concat(['SKU','Description','Should Have','Counted','Difference','Result']).join(',')];
+    rows.forEach(r=>lines.push(((hasA?[r.it.aisle]:[]).concat([r.it.sku,r.it.desc,r.it.par,S.counts[r.i],r.st.diff,resShort(r.st)])).map(csvCell).join(',')));
+    download('count-results-'+stamp()+'.csv',lines.join('\r\n')); toast('Exported '+rows.length+' item(s)');
   };
   function reportText(){
-    const rows=shortItems(); let t='Restock list – '+(S.date||new Date().toLocaleDateString())+'\n';
-    if(!rows.length) return t+'Nothing to restock.';
+    const rows=countedItems(); let t='Count results – '+(S.date||new Date().toLocaleDateString())+'\n';
+    if(!rows.length) return t+'Nothing counted yet.';
     let last=null;
-    rows.forEach(r=>{ if(r.it.aisle && r.it.aisle!==last){ t+='\n'+fullLabel(r.it.aisle)+'\n'; last=r.it.aisle; } t+=r.it.sku+'  '+r.it.desc+'  – need '+(-r.st.diff)+'\n'; });
-    return t+'\nTotal items: '+rows.length;
+    rows.forEach(r=>{ if(r.it.aisle && r.it.aisle!==last){ t+='\n'+fullLabel(r.it.aisle)+'\n'; last=r.it.aisle; } t+=r.it.sku+'  '+r.it.desc+'  – counted '+S.counts[r.i]+' of '+r.it.par+' – '+resShort(r.st)+'\n'; });
+    return t+'\nItems counted: '+rows.length;
   }
   $('rShare').onclick=async()=>{
     const text=reportText();
-    if(navigator.share){ try{ await navigator.share({title:'Restock list',text}); return; }catch(e){ if(e.name==='AbortError') return; } }
+    if(navigator.share){ try{ await navigator.share({title:'Count results',text}); return; }catch(e){ if(e.name==='AbortError') return; } }
     try{ await navigator.clipboard.writeText(text); }
     catch(e){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
     toast('Copied to clipboard');

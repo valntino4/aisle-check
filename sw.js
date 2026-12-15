@@ -1,5 +1,5 @@
 // Offline cache for Aisle Check. Bump VERSION when the app files change.
-const VERSION = 'aisle-check-2';
+const VERSION = 'aisle-check-3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
